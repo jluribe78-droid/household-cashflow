@@ -1,0 +1,7 @@
+*.json
+*.csv
+*.xlsx
+*.zip
+private/
+.env*
+.DS_Store
