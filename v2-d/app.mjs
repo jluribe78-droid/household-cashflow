@@ -189,7 +189,7 @@ function setupSync(){
    const message=result.detail||labels[result.state];
    if(label.textContent!==message)label.textContent=message;
    const text=!result.signedIn?"Sign in":result.state==="ready"?"Upload budget":
-    result.state==="conflict"?"Review sync":"Sync settings";
+    result.state==="conflict"?"Review sync":"Sign out";
    if(control.textContent!==text)control.textContent=text;
   }
  });
@@ -231,14 +231,10 @@ function setupSync(){
    $("dialog").querySelector("[data-sync-export]").onclick=downloadBudget;
    return;
   }
-  form("Sync settings",'<p>'+esc(latest.detail||labels[latest.state])+'</p>'+
-   '<button type="button" class="tertiary" data-sync-signout>Sign out</button>',
-   ()=>{queueMicrotask(()=>void sync.reconcile());return false;},"Sync now");
-  const dialog=$("dialog");
-  dialog.querySelector("[data-sync-signout]").onclick=async()=>{
-   try{await sync.signOut();dialog.close();}
-   catch(error){$("form-error").textContent=error.message;}
-  };
+  control.disabled=true;
+  void sync.signOut()
+   .catch(error=>notify("Sign-out pending",error.message))
+   .finally(()=>{control.disabled=false;});
  };
  addEventListener("online",()=>void sync.reconcile());
  addEventListener("offline",()=>void sync.reconcile());
