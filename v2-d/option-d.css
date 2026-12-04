@@ -201,3 +201,7 @@
 .expenses-panel .entries-table {
   --row-stripe: #fafafa;
 }
+
+#sync-actions[hidden] { display: none; }
+#sync-status { color: #c5d3e6; font-size: var(--type-small); }
+.app-header #sync-control { color: white; }

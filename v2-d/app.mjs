@@ -1,3 +1,6 @@
+import syncConfig from "./sync-config.mjs";
+import { budgetCloud } from "./sync-store.mjs";
+import { budgetSync } from "./sync-controller.mjs";
 import { defaultSchoolPay, schoolEstimatePrefix } from "./school-paycheck.mjs";
 import { entryForecast } from "./entry-forecast.mjs";
 import { copProjection } from "./remittance-planner.mjs?preview=cop-funding-range";
@@ -104,7 +107,8 @@ const seededSpouse=seedSpouseForecast(state);
 if(refreshSchoolEstimates(state)||seededSpouse)save();
 const schoolEstimated=r=>r.note?.startsWith(schoolEstimatePrefix);
 const estimatedPaycheck=r=>schoolEstimated(r)||r.note===backupPaycheckEstimate;
-const update=()=>{const saved=save();render();return saved;};
+let sync;
+const update=()=>{const saved=save();render();if(saved)void sync?.reconcile();return saved;};
 const button=(label,action,cls="")=>'<button type="button" class="'+cls+'" data-action="'+action+'">'+label+'</button>';
 const options=(values,value)=>values.map(v=>'<option'+(v===value?' selected':'')+'>'+esc(v)+'</option>').join("");
 const input=(label,name,value,type="text",extra="")=>'<label>'+label+'<input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+extra+'></label>';
@@ -146,7 +150,7 @@ const form=(title,body,onSave,cta="Save",remove=null,ctaClass="primary")=>{
  '<div class="dialog-actions">'+(remove?'<button type="button" class="tertiary danger-button" data-request-remove>Remove entry</button>':"")+
  '<div class="actions dialog-save"><button type="button" class="tertiary" id="cancel">Cancel</button><button class="'+ctaClass+'" type="submit">'+cta+'</button></div></div></form>';
  d.querySelector("#cancel").onclick=()=>d.close();
- d.querySelector("form").onsubmit=e=>{e.preventDefault();try{onSave(new FormData(e.currentTarget));d.close();update();}catch(err){$("form-error").textContent=err.message;}};
+ d.querySelector("form").onsubmit=e=>{e.preventDefault();try{const persist=onSave(new FormData(e.currentTarget));d.close();if(persist!==false)update();}catch(err){$("form-error").textContent=err.message;}};
  if(remove){
   const prompt=d.querySelector(".remove-confirm"), toggle=d.querySelector("[data-request-remove]");
   const normal=d.querySelector(".dialog-actions");
@@ -158,6 +162,90 @@ const form=(title,body,onSave,cta="Save",remove=null,ctaClass="primary")=>{
  }
  d.showModal();
 };
+function setupSync(){
+ if(!syncConfig||shortfallDemo)return;
+ const area=$("sync-actions"), label=$("sync-status"), control=$("sync-control");
+ const labels={
+  local:"On this device", empty:"Online budget is empty", ready:"Ready to upload",
+  synced:"Synced", saving:"Saving online…", offline:"Offline · saved on this device",
+  conflict:"Sync needs review", error:"Sync paused"
+ };
+ let latest={state:"local",signedIn:false};
+ sync=budgetSync({
+  cloud:budgetCloud(syncConfig),
+  currentBudget:()=>JSON.parse(JSON.stringify(state)),
+  validateBudget:value=>restore(structuredClone(value)),
+  replaceBudget:budget=>{
+   const next=restore(budget);
+   try{localStorage.setItem(key,JSON.stringify(next));}catch{return false;}
+   state=next;remittancePlans.clear();selected=[];
+   if(!state.months[month])month=keys()[0];
+   render();
+   return true;
+  },
+  editing:()=>Boolean(document.querySelector("dialog[open], .inline-editor")),
+  onStatus:result=>{
+   latest=result;
+   const message=result.detail||labels[result.state];
+   if(label.textContent!==message)label.textContent=message;
+   const text=!result.signedIn?"Sign in":result.state==="ready"?"Upload budget":
+    result.state==="conflict"?"Review sync":"Sync settings";
+   if(control.textContent!==text)control.textContent=text;
+  }
+ });
+ area.hidden=false;
+ control.onclick=()=>{
+  if(!latest.signedIn){
+   form("Sign in to sync",'<div class="fields">'+
+    input("Email","email","","email",'required autocomplete="username"')+
+    input("Password","password","","password",'required autocomplete="current-password"')+
+    '</div>',()=>{},"Sign in");
+   const dialog=$("dialog"), node=dialog.querySelector("form");
+   node.onsubmit=async e=>{
+    e.preventDefault();
+    const data=new FormData(node), submit=node.querySelector('[type="submit"]');
+    submit.disabled=true;
+    try{
+     await sync.signIn(data.get("email"),data.get("password"));
+     node.elements.password.value="";
+     dialog.close();
+     await sync.reconcile();
+    }catch{
+     if(dialog.open)$("form-error").textContent="Sign-in failed. Check your details and try again.";
+    }finally{submit.disabled=false;}
+   };
+   return;
+  }
+  if(latest.state==="ready"){
+   form("Upload this budget",
+    '<p>Save this device’s budget, including its months and card nicknames, to your private online account.</p>',
+    ()=>{queueMicrotask(()=>void sync.reconcile("local"));return false;},"Upload budget");
+   return;
+  }
+  if(latest.state==="conflict"){
+   form("Review sync",'<p>This device and the online budget have different changes. Export this device’s copy before choosing which version to keep.</p>'+
+    '<p><button type="button" class="tertiary" data-sync-export>Export this device’s copy</button></p>'+
+    '<label>Keep<select name="keep" required><option value="">Choose a version</option>'+
+    '<option value="cloud">Online budget</option><option value="local">This device’s budget</option></select></label>',
+    data=>{queueMicrotask(()=>void sync.reconcile(data.get("keep")));return false;},"Keep selected version");
+   $("dialog").querySelector("[data-sync-export]").onclick=downloadBudget;
+   return;
+  }
+  form("Sync settings",'<p>'+esc(latest.detail||labels[latest.state])+'</p>'+
+   '<button type="button" class="tertiary" data-sync-signout>Sign out</button>',
+   ()=>{queueMicrotask(()=>void sync.reconcile());return false;},"Sync now");
+  const dialog=$("dialog");
+  dialog.querySelector("[data-sync-signout]").onclick=async()=>{
+   try{await sync.signOut();dialog.close();}
+   catch(error){$("form-error").textContent=error.message;}
+  };
+ };
+ addEventListener("online",()=>void sync.reconcile());
+ addEventListener("offline",()=>void sync.reconcile());
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden)void sync.reconcile();});
+ setInterval(()=>{if(!document.hidden)void sync.reconcile();},20_000);
+ void sync.reconcile();
+}
 function showReferenceRate(){
  const output=$("opening-reference-value");
  if(!output)return;
@@ -1198,7 +1286,7 @@ $("import").onclick=()=>$("file").click();
 $("file").onchange=async e=>{
  const f=e.target.files[0];e.target.value="";if(!f)return;
  try{const next=restore(JSON.parse(await f.text()));
-  if(keys().length&&!confirm("Replace this local Option D budget? Export a backup first if you need the current version."))return;
+  if(keys().length&&!confirm("Replace this budget? If sync is active, the replacement also syncs. Export a backup first if you need the current version."))return;
   state=next;remittancePlans.clear();seedSpouseForecast(state);refreshSchoolEstimates(state);month=keys()[0];tab="Overview";selected=[];
   if(update())notify("Backup imported","Your budget is ready to use.","success");
  }catch{notify("Backup could not be read","Choose a Household Budget JSON export.");}
@@ -1210,7 +1298,8 @@ function download(content,type,filename){
  link.click();
  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
 }
-$("export").onclick=()=>download(JSON.stringify(state,null,2),"application/json","household-budget-v2-option-d-private.json");
+function downloadBudget(){download(JSON.stringify(state,null,2),"application/json","household-budget-v2-option-d-private.json");}
+$("export").onclick=downloadBudget;
 const entryHint=$("entry-tooltip");
 let helpAnchor=null, helpTimer, helpPinned=false, dismissedAnchor=null;
 function closeEntryHelp(){
@@ -1284,7 +1373,10 @@ if(shortfallDemo){
  $("shortfall-demo").hidden=false;
  action("sample");
  requestAnimationFrame(()=>document.querySelector("[data-entry-group=usd] .funding-needed")?.scrollIntoView({block:"center",inline:"nearest"}));
-}else render();
+}else {
+ render();
+ setupSync();
+}
 setInterval(()=>{if(!document.hidden)refreshReferenceRate();},60*1000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshReferenceRate();});
 if(entryAnchor())requestAnimationFrame(()=>$(entryAnchor())?.scrollIntoView());
