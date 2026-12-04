@@ -6,6 +6,9 @@ create table private.budget_owner (
   user_id uuid unique not null references auth.users(id) on delete cascade
 );
 
+alter table private.budget_owner enable row level security;
+
+
 create function private.is_budget_owner()
 returns boolean
 language sql

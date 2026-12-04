@@ -1,4 +1,4 @@
-import syncConfig from "./sync-config.mjs";
+import syncConfig from "./sync-config.mjs?preview=sync-connected";
 import { budgetCloud } from "./sync-store.mjs";
 import { budgetSync } from "./sync-controller.mjs";
 import { defaultSchoolPay, schoolEstimatePrefix } from "./school-paycheck.mjs";

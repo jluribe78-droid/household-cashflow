@@ -1,3 +1,4 @@
-// Set to { url: "https://PROJECT.supabase.co", publishableKey: "sb_publishable_…" }
-// after provisioning the project and allowing the household owner.
-export default null;
+export default {
+  url: "https://mrjdlvmbtpsnzlctxfyo.supabase.co",
+  publishableKey: "sb_publishable_bzqRPJ2qW6A8KzeuLYcZNA_iDfZX69R"
+};
