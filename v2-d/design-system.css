@@ -1,0 +1,153 @@
+:root {
+  --space-1: .25rem;
+  --space-2: .5rem;
+  --space-3: .75rem;
+  --space-4: 1rem;
+  --space-5: 1.5rem;
+  --space-6: 2rem;
+  --panel-pad: var(--space-4);
+  --panel-radius: 1rem;
+  --control-radius: .5rem;
+  --type-small: .875rem;
+  --type-subhead: 1.0625rem;
+  --type-section: 1.25rem;
+  --type-page: clamp(1.75rem, 4vw, 2.5rem);
+  --control-height: 2.5rem;
+  --focus-color: #1759b5;
+}
+
+/* Page, section, group, and row have distinct spacing and heading levels. */
+main { padding-block: var(--space-4) var(--space-6); }
+h1, h2, h3, h4 { color: var(--ink); line-height: 1.25; }
+h1 { font-size: var(--type-page); margin: 0; }
+h2 { font-size: var(--type-section); margin: 0; }
+h3 { font-size: var(--type-subhead); margin: 0; }
+h4 { font-size: .9375rem; margin: 0; }
+main section, main .card { padding: var(--panel-pad); border-radius: var(--panel-radius); }
+main section { margin-block: var(--space-4); }
+.month-toolbar { justify-content: flex-start; align-items: center; gap: var(--space-2); margin: 0; padding: 0; border: 0; }
+.month-toolbar .month-switcher { min-width: 0; align-items: stretch; gap: 0; border: 1px solid var(--line); border-radius: var(--control-radius); background: var(--surface); }
+.month-toolbar .month-tools { display: flex; align-items: center; gap: var(--space-1); }
+.month-toolbar .month-tools > button { min-height: 38px; padding-block: .3rem; font-size: var(--type-small); border-color: var(--line); }
+.month-toolbar .month-picker summary,
+.month-toolbar .month-actions-menu summary { display: flex; align-items: center; padding: .25rem .375rem; list-style: none; border: 0; border-radius: var(--control-radius); background: transparent; color: var(--ink); }
+.month-toolbar .month-picker summary { min-height: 36px; padding-inline: .625rem; border-inline: 1px solid var(--line); border-radius: 0; }
+.month-toolbar .month-picker h1 { display: inline-flex; align-items: center; gap: var(--space-2); font-size: 1.2rem; }
+.month-toolbar .month-chevron { color: var(--muted); }
+.month-toolbar .month-step, .month-toolbar .month-actions-menu summary { width: 36px; min-width: 36px; height: 36px; min-height: 36px; justify-content: center; border-radius: var(--control-radius); color: var(--muted); }
+.month-toolbar .month-step:first-child { border-radius: 7px 0 0 7px; }
+.month-toolbar .month-step:last-child { border-radius: 0 7px 7px 0; }
+.month-toolbar :is(.month-picker,.month-actions-menu) summary:hover,
+.month-toolbar :is(.month-picker,.month-actions-menu)[open] summary { background: var(--soft); }
+.month-toolbar .month-step:hover:not(:disabled) { background: var(--soft); }
+.month-actions-menu { position: relative; margin: 0; }
+.month-actions-menu summary::-webkit-details-marker { display: none; }
+.month-action-panel { left: auto; right: 0; display: grid; gap: var(--space-1); width: max-content; }
+.month-action-panel button { text-align: start; }
+.month-context { margin: var(--space-2) 0 var(--space-3); }
+@media (pointer: coarse) {
+  .month-toolbar :is(.month-step,.month-actions-menu summary) { width: 44px; min-width: 44px; height: 44px; }
+  .month-toolbar :is(.month-picker summary,.month-tools > button) { min-height: 44px; }
+}
+.tab-strip { gap: var(--space-1); margin-bottom: var(--space-3); }
+.split-head { gap: var(--space-2) var(--space-3); }
+.actions { gap: var(--space-2); }
+.actions > button { min-height: var(--control-height); border-radius: var(--control-radius); }
+.movement-legend { margin-bottom: var(--space-2); padding-block: var(--space-2); gap: var(--space-2) var(--space-3); }
+.movement-label { display: inline-flex; align-items: center; gap: var(--space-1); }
+.movement-icon { display: inline-flex; align-items: center; justify-content: center; flex: none; inline-size: 1.25rem; block-size: 1.25rem; }
+.movement-icon svg { display: block; flex: none; }
+
+/* Income and expenses share the same horizontal gutter and title baseline. */
+.entries-layout { gap: var(--space-5); }
+.entries-layout > section { margin: 0; }
+.entries-layout .income-panel h2 { color: #111; }
+.income-source-actions { margin: var(--space-3) 0 var(--space-4); align-items: center; }
+.income-group { margin-top: var(--space-3); padding: var(--space-3); }
+.income-group h3 { margin: 0; color: var(--ink); }
+main .income-source { padding: var(--space-2) 0 0; margin: var(--space-2) 0 0; border-radius: 0; }
+.income-source h4 { margin-bottom: var(--space-1); }
+.income-source p, .income-source [data-income-person] { font-size: var(--type-small); }
+.income-list { margin-top: var(--space-2); }
+.income-list li { padding: var(--space-2) var(--space-1); }
+.income-list .income-entry { padding: var(--space-3); }
+.income-entry-title { align-items: baseline; flex-wrap: nowrap; }
+.income-entry-title strong { min-width: 0; }
+.income-entry-title .icon-edit { flex: none; }
+.income-entry-actions { display: flex; flex: none; align-items: center; gap: var(--space-1); }
+.income-entry-actions .icon-remove { color: var(--expense); }
+.income-entry-actions .icon-remove:hover { background: #fff0f1; }
+.income-entry-timing { display: flex !important; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.income-entry :is(.income-entry-title strong,.income-entry-timing) > .inline-cell:first-child { padding-inline-start: 0; }
+.income-entry dl { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); align-items: center; gap: var(--space-1) var(--space-2); margin-top: var(--space-2); }
+.income-entry dd :is(button,small) { text-align: end; }
+.income-entry dd .inline-cell, .cleared-stack .inline-cell { padding-inline-end: 0; }
+.income-entry > .quick-clear { margin: var(--space-2) 0 0 auto; }
+.expenses-panel { --expenses-radius: var(--panel-radius); }
+.expenses-toolbar { margin: calc(-1 * var(--panel-pad) - 1px) calc(-1 * var(--panel-pad) - 1px) 0; }
+.expenses-toolbar-box { padding: var(--panel-pad) var(--panel-pad) var(--space-2); }
+.expenses-toolbar-box > p { margin: var(--space-2) 0 0; font-size: var(--type-small); }
+.entry-jump-links { margin: var(--space-2) 0; gap: var(--space-1) var(--space-3); }
+.entry-jump-links a { display: inline-flex; align-items: center; min-height: 24px; }
+.expenses-panel .entry-group { margin-top: var(--space-4); }
+.expenses-panel .entry-group + .entry-group { margin-top: var(--space-5); padding-top: var(--space-4); }
+.expenses-panel .entry-group h3 { margin-bottom: var(--space-2); }
+
+/* Numeric alignment and scroll containment apply across views. */
+.scroll { max-inline-size: 100%; min-inline-size: 0; }
+.scroll:focus-visible { outline-offset: -2px; }
+table { font-variant-numeric: tabular-nums; }
+.scroll :is(th,td) { padding: var(--space-2) var(--space-3); }
+.expenses-panel .entries-table :is(th,td) { padding: .625rem var(--space-2); vertical-align: top; }
+.expenses-panel .entries-table :is(th,td):nth-child(3) { width: clamp(6.25rem, 11%, 7.5rem); }
+.entries-table [data-inline]:is([data-inline="due"],[data-inline="arrival"],[data-inline="actualDate"],[data-inline="arrivalActual"]) { white-space: nowrap; overflow-wrap: normal; }
+.entries-table th { white-space: normal; }
+.expenses-panel .entries-table :is(th,td):is(:nth-child(4),:nth-child(5),:nth-child(6)) { text-align: right; }
+.expenses-panel .entries-table td:is(:nth-child(4),:nth-child(5),:nth-child(6)) .inline-cell { text-align: end; }
+.expenses-panel .entries-table td:nth-child(5) .quick-clear { margin-inline-start: auto; }
+.cleared-stack { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-1); min-width: 0; }
+.cleared-stack > * { max-width: 100%; }
+.cleared-stack > small { text-align: end; }
+.cleared-stack .quick-clear { margin-block-start: var(--space-1); text-align: center; }
+.quick-clear { min-height: 30px; padding: .25rem .5rem; }
+.expense-autopay { display: table; margin: var(--space-1) 0 0; padding: .125rem var(--space-2); border-radius: var(--control-radius); background: var(--soft); color: var(--accent-dark); font-size: .75rem; font-weight: 650; }
+.budget-form .autopay-field > span { display: flex; align-items: center; gap: var(--space-2); }
+.budget-form .autopay-field input { width: auto; accent-color: var(--accent); }
+.budget-form button.danger-button[type="submit"] { border-color: var(--expense); }
+.icon-edit { min-width: 28px; min-height: 28px; }
+:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 2px; }
+
+/* Shared form rhythm. Keep labels above controls and actions at the end. */
+dialog { padding: var(--panel-pad); border-radius: var(--panel-radius); }
+.budget-form .dialog-heading { padding-bottom: var(--space-3); margin-bottom: var(--space-3); }
+.budget-form .dialog-heading h2 { font-size: var(--type-section); }
+.budget-form .form-section { margin-bottom: var(--space-3); padding: var(--space-2) var(--space-3) var(--space-3); }
+.budget-form .form-section legend { font-size: var(--type-subhead); }
+.budget-form .fields { gap: var(--space-3); }
+.budget-form .fields label { gap: var(--space-1); }
+.budget-form .form-hint { font-size: var(--type-small); }
+.budget-form .source-options .form-hint { margin-top: 0; margin-bottom: var(--space-2); }
+.budget-form .dialog-actions { gap: var(--space-2); padding-top: var(--space-3); margin-top: var(--space-3); }
+.budget-form .source-options label { min-height: var(--control-height); border-bottom: 1px solid var(--line); }
+.budget-form .source-options label:last-child { border-bottom: 0; }
+.household-member-list { list-style: none; padding: 0; margin: 0; }
+.household-member-list li { padding: var(--space-2) var(--space-1); border-bottom: 1px solid var(--line); }
+.household-member-list li:last-child { border-bottom: 0; }
+
+/* Style the popup in browsers with customizable select; retain native keyboard behavior. */
+@supports (appearance: base-select) and selector(select::picker(select)) {
+  .budget-form select, .budget-form select::picker(select) { appearance: base-select; }
+  .budget-form select { background-image: none; padding-inline-end: .6rem !important; }
+  .budget-form select::picker-icon { content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 16 16' fill='none' stroke='%23144787' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 6 8 10.5 12.5 6'/%3E%3C/svg%3E"); }
+  .budget-form select::picker(select) { background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: var(--control-radius); padding: var(--space-1); }
+  .budget-form select option { padding: var(--space-2); border-radius: var(--control-radius); }
+  .budget-form select option:is(:hover,:focus-visible,:checked) { background: var(--soft); }
+}
+
+@media (max-width: 980px) { .entries-layout { gap: var(--space-4); } }
+@media (max-width: 600px) {
+  :root { --panel-pad: var(--space-3); }
+  .app-header { gap: var(--space-2); }
+  .expenses-toolbar-box, .income-panel { min-width: 0; }
+  .budget-form .fields { grid-template-columns: minmax(0,1fr); }
+}

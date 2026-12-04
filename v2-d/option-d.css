@@ -1,0 +1,203 @@
+.payment-method {
+  color: var(--muted);
+  font-size: .75rem;
+  margin-block-start: var(--space-1);
+}
+.funding-needed {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  margin: var(--space-1) 0 0;
+  padding: .125rem var(--space-2);
+  border-radius: 1rem;
+  background: #fff0d6;
+  color: #70430e;
+  font-size: .75rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.funding-needed > span {
+  display: inline-grid;
+  place-content: center;
+  width: .9rem;
+  height: .9rem;
+  flex: none;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+.forecast-negative { color: var(--expense); font-weight: 750; }
+.posted-negative { color: var(--expense); font-weight: 750; }
+.shortfall-demo {
+  margin-block: 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--control-radius);
+  background: var(--soft);
+}
+
+.entries-layout { --inline-edit-pad: .45rem; }
+.entries-layout button.inline-cell,
+.entries-layout .income-entry :is(.income-entry-title strong,.income-entry-timing) > button.inline-cell:first-child,
+.expenses-panel .entries-table .due-date-line > button.inline-cell {
+  padding: .25rem var(--inline-edit-pad);
+}
+.expenses-panel .entries-table th:nth-child(3) {
+  padding-inline-start: calc(var(--space-4) + var(--inline-edit-pad));
+}
+.expenses-panel .entries-table th:nth-child(4) {
+  padding-inline-end: calc(var(--space-2) + var(--inline-edit-pad));
+}
+
+.overview-layout {
+  display: grid;
+  gap: var(--space-4);
+}
+.overview-layout .overview-section { min-inline-size: 0; margin: 0; }
+.overview-cards { margin: var(--space-2) 0 0; }
+.overview-currency h3 { font-size: var(--type-section); }
+.overview-currency a, .overview-section .split-head a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  font-size: var(--type-small);
+}
+.overview-currency .overview-balances {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: var(--space-2) var(--space-3);
+  margin-block-start: var(--space-3);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--column-divider);
+}
+.overview-balances > div + div {
+  border-inline-start: 1px solid var(--column-divider);
+  padding-inline-start: var(--space-3);
+}
+.overview-balances dt { font-size: var(--type-small); color: var(--muted); }
+.overview-balances dd {
+  margin: var(--space-1) 0 0;
+  font-size: clamp(1rem, 2.1vw, 1.45rem);
+  font-weight: 750;
+  text-align: start;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.overview-alert, .overview-note {
+  margin: var(--space-3) 0 0;
+  font-size: var(--type-small);
+}
+.overview-note { color: var(--muted); }
+.overview-alert {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--control-radius);
+  background: #fff0d6;
+  color: #70430e;
+}
+.overview-alert > span {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+.overview-bills {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,14rem),1fr));
+  padding: 0;
+  margin: var(--space-2) 0 0;
+  list-style: none;
+  gap: 0 var(--space-4);
+}
+.overview-bills li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+  padding-block: var(--space-2);
+  border-block-start: 1px solid var(--column-divider);
+  overflow-wrap: anywhere;
+}
+.overview-bills small, .overview-timeline-table td span { display: block; }
+.overview-bills li > span { font-variant-numeric: tabular-nums; }
+.overview-activity-table, .overview-timeline-table { white-space: normal; }
+.overview-activity-table tbody th, .overview-timeline-table tbody th { background: transparent; }
+.overview-activity-table :is(th,td):not(:first-child), .overview-timeline-table :is(th,td):last-child { text-align: end; }
+.overview-section > .scroll { margin-block-start: var(--space-3); }
+.overview-timeline {
+  margin: var(--space-2) 0 0;
+  padding-block: var(--space-2);
+  border-block-start: 1px solid var(--column-divider);
+}
+.overview-timeline summary { width: fit-content; color: var(--accent-dark); }
+.overview-timeline .scroll { margin-block-start: var(--space-2); }
+@media (max-width: 475px) {
+  .overview-activity-table { min-width: 24rem; }
+}
+
+.payment-plan { display: grid; justify-items: start; gap: var(--space-1); }
+.payment-plan .funding-needed { margin: 0; }
+.payment-plan small { margin-block: 0; }
+.payment-plan button.tertiary { white-space: nowrap; text-align: start; padding-inline: var(--space-2); }
+
+.schedule-cell {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+  max-inline-size: 100%;
+  text-align: start;
+}
+.schedule-cell .schedule-date { font-weight: 600; }
+.schedule-cell small {
+  margin: 0;
+  color: var(--muted);
+  white-space: normal;
+}
+.expenses-panel .entries-table :is(th,td):nth-child(3) { width: 15%; }
+
+.schedule-stack { --schedule-inset: var(--inline-edit-pad, .45rem); }
+.schedule-stack .schedule-readonly,
+.schedule-stack > .payment-method { padding-inline: var(--schedule-inset); }
+.schedule-stack > .payment-method {
+  display: block;
+  font-style: italic;
+  margin-block-start: var(--space-1);
+}
+.schedule-cell .schedule-date { white-space: nowrap; }
+.expenses-panel .entries-table :is(th,td):nth-child(7):not(:last-child) { width: 15%; }
+
+@media (min-width: 1180px) {
+  .entries-layout {
+    grid-template-columns: clamp(21rem, 25vw, 23rem) minmax(0, 1fr);
+  }
+}
+
+/* Align the text while keeping the inline controls' hover and focus padding. */
+.income-list .income-entry { padding-inline: var(--space-3); }
+.income-entry .income-entry-title { align-items: center; }
+.income-entry :is(.income-entry-title strong, .schedule-stack) > button.inline-cell {
+  margin-inline-start: calc(-1 * var(--inline-edit-pad));
+  max-inline-size: calc(100% + var(--inline-edit-pad));
+  overflow-wrap: anywhere;
+}
+.income-entry .schedule-readonly { padding-inline: 0; }
+.income-entry dl > dd {
+  min-inline-size: 0;
+  margin-inline: 0;
+  text-align: end;
+}
+.entries-layout .income-entry dd > button.inline-cell {
+  margin-inline-end: calc(-1 * var(--inline-edit-pad));
+  max-inline-size: calc(100% + var(--inline-edit-pad));
+  overflow-wrap: anywhere;
+  text-align: end;
+}
+.income-entry dd .entry-status { margin-inline-start: 0; }
+
+.expenses-panel .entries-table {
+  --row-stripe: #fafafa;
+}

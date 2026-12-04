@@ -1,0 +1,290 @@
+import { copProjection, evaluateQuote } from "./remittance-planner.mjs?preview=cop-funding-range";
+
+const providers = [
+  ["Western Union", "https://www.westernunion.com/us/en/send-money-to-colombia.html"],
+  ["Remitly", "https://www.remitly.com/us/en/providers-colombia"],
+];
+
+const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
+const cop = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
+const rate = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const dateLabel = date => new Date(date + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
+const field = (label, name, attributes) => '<label>' + label + '<input name="' + name + '" ' + attributes + '></label>';
+const displayCop = value => value === null ? "—" : cop.format(value) + " COP";
+const number = (form, name) => form.elements.namedItem(name).valueAsNumber;
+
+export function plannerMarkup(projection) {
+  const missing = projection.target === null;
+  const title = missing ? "COP balance needed" : projection.target ?
+    displayCop(projection.target) + " still to send" : projection.incomplete ? "Funding estimate incomplete" : "COP bills covered";
+  const note = missing ? "Enter available COP to calculate how much to send." : projection.firstNeed ?
+    "First funds needed by " + dateLabel(projection.firstNeed) + "." : projection.incomplete ?
+    "Some movements still need a date or amount." : "Based on this month’s expected movements.";
+  return '<div class="remittance-planner" id="remittance-planner"><div class="remittance-plan-summary">'+
+    '<div aria-live="polite"><strong data-remittance-summary>'+title+'</strong><p class="muted" data-remittance-note>'+note+'</p></div>'+
+    '<button type="button" data-open-planner>'+(missing?"Enter available COP":projection.target?"Plan a remittance":"Review plan")+'</button></div>'+
+    '<dialog class="planner-dialog" aria-labelledby="planner-dialog-title"><div data-planner-editor></div></dialog></div>';
+}
+
+export function mountPlanner(root, period, month, { makeDraft, today, savedPlan, rememberPlan }) {
+  const container = root.querySelector("[data-planner-editor]");
+  const dialog = root.querySelector(".planner-dialog");
+  const launcher = root.querySelector("[data-open-planner]");
+  const start = month + "-01";
+  const [year, monthNumber] = month.split("-").map(Number);
+  const end = month + "-" + new Date(year, monthNumber, 0).getDate();
+  const sendDefault = today < start ? start : today > end ? end : today;
+  const dateBounds = 'type="date" min="' + start + '" max="' + end + '"';
+  container.innerHTML =
+    '<div class="planner-dialog-heading"><h2 id="planner-dialog-title">Plan a remittance</h2></div>'+
+    '<form class="planner-form budget-form"><div class="planner-funding" aria-live="polite"><span>Still to send</span><strong data-planner-amount></strong><p data-planner-need></p></div>'+
+    '<div class="fields planner-main-fields">'+
+    field("Available COP for this plan", "available", 'type="number" min="0" step="1" inputmode="numeric" placeholder="Use budget balance"')+
+    field("From", "from", dateBounds + ' value="' + start + '" required') +
+    field("Through", "through", dateBounds + ' value="' + end + '" required') +
+    '</div><p class="muted planner-caption">Available COP is the starting balance for this date range. An override applies only to this plan.</p>'+
+    '<details class="planner-disclosure"><summary>Set a different COP target</summary><div class="fields">'+
+    field("Custom COP to send", "target", 'type="number" min="0" step="1" inputmode="numeric" placeholder="Use projected need"')+
+    '</div></details>'+
+    '<details class="planner-disclosure" data-funding-details><summary>How this is calculated</summary>'+
+    '<dl class="planner-breakdown">'+
+    '<div><dt>Bills still to pay</dt><dd data-planner-bills></dd></div>'+
+    '<div><dt>COP available at the start <small data-planner-balance-source></small></dt><dd data-planner-available></dd></div>'+
+    '<div data-planner-posted-row hidden><dt>Net posted movements in range</dt><dd data-planner-posted></dd></div>'+
+    '<div><dt><label class="planner-check"><input type="checkbox" name="includeIncome" checked> Count expected Colombian income</label></dt><dd data-planner-income></dd></div>'+
+    '<div data-planner-receipts-row hidden><dt><label class="planner-check"><input type="checkbox" name="includeTransfers" checked> Count expected remittances</label></dt><dd data-planner-receipts></dd></div>'+
+    '</dl><p class="muted" data-planner-assumptions></p>'+
+    '<details class="planner-adjust"><summary>View COP timeline</summary><div class="fields">' +
+    field("Expected arrival for preview", "previewArrival", 'type="date" min="' + start + '"') +
+    '</div><div class="scroll" tabindex="0" role="region" aria-label="Projected Colombia balances"><table class="planner-timeline"><thead><tr><th scope="col">Date</th><th scope="col">Without this transfer</th><th scope="col">With this transfer</th></tr></thead><tbody></tbody></table></div></details></details>' +
+    '<p class="muted planner-caption" data-planner-warning hidden></p>'+
+    '<div class="fields" data-quote-budget hidden>'+
+    field("USD budget, including fee", "budget", 'type="number" min="0" step=".01" inputmode="decimal"') +
+    '</div>'+
+    '<div class="actions planner-dialog-actions"><button type="button" class="tertiary" data-cancel-plan>Cancel</button>'+
+    '<button type="button" data-show-quotes>Compare quotes</button><button class="primary" type="submit" data-use-plan>Use this plan</button></div></form>' +
+    '<div class="planner-quotes" hidden><h4>Compare provider quotes</h4><p class="muted">Check each provider using the same payment and delivery method, then enter the checkout totals.</p>' +
+    '<div class="planner-providers">' + providers.map(([name, href]) =>
+      '<form class="planner-provider" aria-label="' + name + '"><h4>' + name + '</h4>' +
+      '<a href="' + href + '" target="_blank" rel="noopener noreferrer">Check provider quote</a><div class="fields">' +
+      field("Total USD charged", "total", 'type="number" min=".01" step=".01" required') +
+      field("Fee included · USD", "fee", 'type="number" min="0" step=".01" required') +
+      field("COP received", "cop", 'type="number" min="1" step="1" required') +
+      field("Estimated arrival", "arrival", 'type="date" min="' + start + '" required') +
+      '</div><p data-quote-rate class="muted planner-caption"></p><p data-quote-fit class="muted"></p><button type="submit">Review quote</button></form>'
+    ).join("") + '</div><p data-quote-result role="status"></p><button type="button" class="tertiary" data-hide-quotes>Hide quote comparison</button></div>';
+
+  const plan = container.querySelector(".planner-form");
+  const comparison = container.querySelector(".planner-quotes");
+  const need = container.querySelector("[data-planner-need]");
+  const assumptions = container.querySelector("[data-planner-assumptions]");
+  const timeline = container.querySelector(".planner-timeline tbody");
+  const providerForms = Array.from(container.querySelectorAll(".planner-provider"));
+  const quoteBudget = container.querySelector("[data-quote-budget]");
+  const quoteButton = plan.querySelector("[data-show-quotes]");
+  const usePlan = plan.querySelector("[data-use-plan]");
+  const warning = container.querySelector("[data-planner-warning]");
+  function showQuotes(open) {
+    comparison.hidden = !open;
+    quoteBudget.hidden = !open;
+    quoteButton.hidden = open;
+  }
+  let selectedQuote = null;
+  let arrivalCustomized = false;
+  let planningInputs;
+  let applied = false;
+  let editingSnapshot;
+  let arrivalWasCustomized;
+  const controls = Array.from(plan.querySelectorAll("input"));
+  const snapshot = () => controls.map(input=>({value:input.value,checked:input.checked}));
+  function openPlanner() {
+    editingSnapshot=snapshot();
+    arrivalWasCustomized=arrivalCustomized;
+    applied=false;
+    updatePlan();
+    dialog.showModal();
+    plan.elements.available.focus();
+  }
+  launcher.onclick=openPlanner;
+  container.querySelector("[data-cancel-plan]").onclick=()=>dialog.close();
+  dialog.addEventListener("close",()=>{
+    if (!applied && editingSnapshot) {
+      controls.forEach((input,i)=>Object.assign(input,editingSnapshot[i]));
+      arrivalCustomized=arrivalWasCustomized;
+      selectedQuote=null;
+      updatePlan();
+      showQuotes(false);
+    }
+    if(root.isConnected)launcher.focus();
+  });
+
+  function updatePlan() {
+    const from = plan.elements.from, throughField = plan.elements.through;
+    throughField.setCustomValidity(from.value && throughField.value && from.value > throughField.value ?
+      "Choose an end date on or after the start date." : "");
+    const compareButton = quoteButton;
+    if (!from.value || !throughField.value || !from.validity.valid || !throughField.validity.valid ||
+      !plan.elements.available.validity.valid || !plan.elements.target.validity.valid) {
+      container.querySelector("[data-planner-amount]").textContent = "—";
+      need.textContent = throughField.validationMessage || "Check the date range and amounts.";
+      for (const element of container.querySelectorAll(".planner-breakdown dd")) element.textContent = "—";
+      assumptions.textContent = "";
+      timeline.innerHTML = "";
+      compareButton.disabled = true;
+      showQuotes(false);
+      warning.hidden = true;
+      usePlan.disabled = true;
+      return;
+    }
+    const startDate = from.value, through = throughField.value;
+    const balanceValue = number(plan, "available");
+    const availableOverride = Number.isFinite(balanceValue) ? balanceValue : null;
+    const projection = copProjection(period, { start:startDate, end:through, availableOverride,
+      includeTransfers:plan.elements.includeTransfers.checked, includeIncome:plan.elements.includeIncome.checked });
+    const override = number(plan, "target");
+    const target = Number.isFinite(override) ? override : projection.target;
+    const canUsePlan = target !== null;
+    usePlan.disabled = !canUsePlan;
+    compareButton.disabled = !canUsePlan || target <= 0;
+    const budgetValue = number(plan, "budget");
+    const budget = Number.isFinite(budgetValue) && plan.elements.budget.validity.valid ? budgetValue : null;
+    const deadline = projection.firstNeed ?? through;
+    const preview = plan.elements.previewArrival;
+    if (!arrivalCustomized) preview.value = deadline;
+    container.querySelector("[data-planner-amount]").textContent = displayCop(target);
+    need.textContent = projection.target === null ? "Enter available COP for this plan to calculate what your bills need." :
+      projection.firstNeed ? displayCop(projection.firstAmount) + " needed by " + dateLabel(projection.firstNeed) + "." :
+      "Bills in this date range are covered with these assumptions.";
+    const { totals } = projection;
+    container.querySelector("[data-planner-bills]").textContent = displayCop(totals.bills);
+    container.querySelector("[data-planner-available]").textContent = displayCop(projection.available);
+    container.querySelector("[data-planner-balance-source]").textContent = availableOverride === null ? "From budget" : "For this plan only";
+    container.querySelector("[data-planner-posted-row]").hidden = totals.posted === 0;
+    container.querySelector("[data-planner-posted]").textContent = displayCop(totals.posted);
+    container.querySelector("[data-planner-income]").textContent = plan.elements.includeIncome.checked ? displayCop(totals.localIncome) : "Excluded";
+    const pendingReceipt = period.events.some(event=>event.mode==="plan"&&event.stays&&event.type==="in"&&event.due>=startDate&&event.due<=through&&event.plan>0);
+    container.querySelector("[data-planner-receipts-row]").hidden = !pendingReceipt;
+    container.querySelector("[data-planner-receipts]").textContent = plan.elements.includeTransfers.checked ? displayCop(totals.receipts) : "Excluded";
+    const caveats = [];
+    warning.hidden = !projection.incomplete;
+    warning.textContent = projection.incomplete ?
+      projection.incomplete + " undated or unpriced movements are missing from this estimate." : "";
+    if (projection.reservedBills) caveats.push(availableOverride === null ?
+      displayCop(projection.reservedBills) + " is reserved for unpaid bills due before this range." :
+      displayCop(projection.reservedBills) + " in earlier unpaid bills is outside this override.");
+    if (projection.earlierExpected) caveats.push("Unconfirmed income or receipts dated before this range are excluded.");
+    if (totals.localIncome || totals.receipts) caveats.push("Expected income and receipts count after bills due on the same day.");
+    if (selectedQuote) caveats.push("Timeline includes the selected provider quote.");
+    else if (preview.value === deadline && projection.firstNeed) caveats.push("The preview assumes your new transfer posts before bills on its arrival day.");
+    assumptions.textContent = caveats.join(" ");
+    const arrival = selectedQuote?.arrival || preview.value;
+    const amount = selectedQuote?.cop ?? target;
+    const projectedRows = [...projection.days];
+    if (arrival >= startDate && arrival <= through && !projectedRows.some(point => point.date === arrival)) {
+      const earlier = projectedRows.filter(point => point.date < arrival).at(-1);
+      projectedRows.push({ date: arrival, balance: earlier ? earlier.balance : projection.available });
+      projectedRows.sort((a, b) => a.date.localeCompare(b.date));
+    }
+    timeline.innerHTML = projectedRows.map(point => {
+      const balance = point.balance === null || amount === null || !arrival ? null : point.balance + (point.date >= arrival ? amount : 0);
+      return '<tr><th scope="row">'+dateLabel(point.date)+(point.date===arrival?" · Arrival":"")+'</th>'+
+        '<td class="'+(point.beforeExpected<0||point.balance<0?"danger":"")+'">'+displayCop(point.balance)+
+        (point.beforeExpected<0&&point.beforeExpected!==point.balance?'<small>Before expected funds: '+displayCop(point.beforeExpected)+'</small>':"")+'</td>'+
+        '<td class="'+(balance<0?"danger":"")+'">'+displayCop(balance)+'</td></tr>';
+    }).join("");
+    planningInputs = { target, budget, deadline, through, firstNeed:projection.firstNeed, incomplete:projection.incomplete };
+    if (!comparison.hidden) updateQuotes();
+  }
+
+  function readQuote(form) {
+    const quote = { total: number(form,"total"), fee: number(form,"fee"), cop: number(form,"cop"),
+      arrival: form.elements.arrival.value, provider: form.getAttribute("aria-label") };
+    const result = evaluateQuote(quote, planningInputs.target, planningInputs.budget, planningInputs.deadline);
+    return { ...quote, ...result, valid: form.checkValidity() && result.valid };
+  }
+
+  function updateQuotes() {
+    const quotes = providerForms.map(form => {
+      const quote = readQuote(form);
+      form.querySelector('[type="submit"]').disabled = !quote.valid;
+      const { target, budget } = planningInputs;
+      const usable = budget === null ? null : budget - quote.fee;
+      const minimum = target > 0 && usable > 0 ? Math.ceil(target / usable * 100) / 100 : null;
+      form.querySelector("[data-quote-rate]").textContent = quote.valid ?
+        rate.format(quote.cop / quote.principal) + " COP/USD before fee" +
+        (minimum === null ? "" : " · Need " + rate.format(minimum) + " COP/USD at this fee") : "";
+      form.querySelector("[data-quote-fit]").textContent = !quote.valid ? "Enter the checkout quote." :
+        quote.concerns.join(" · ") || "Meets target, budget and arrival deadline.";
+      return quote;
+    });
+    const complete = quotes.filter(quote => quote.valid);
+    const best = complete.filter(quote => !quote.concerns.length).sort((a,b) => a.total-b.total || b.cop-a.cop)[0];
+    container.querySelector("[data-quote-result]").textContent = best ?
+      best.provider + (complete.length > 1 ? " is the lowest-cost quote that meets the plan: " : " meets the plan: ") + usd.format(best.total) + " total." :
+      complete.length ? "Review the timing, budget or COP target before choosing a quote." : "";
+  }
+
+  plan.addEventListener("input", event => {
+    if (event.target === plan.elements.previewArrival) arrivalCustomized = true;
+    selectedQuote = null;
+    updatePlan();
+  });
+  function applySummary() {
+    const {target,firstNeed,through,incomplete}=planningInputs;
+    root.querySelector("[data-remittance-summary]").textContent=target?
+      displayCop(target)+" still to send":incomplete?"Funding estimate incomplete":"COP bills covered";
+    root.querySelector("[data-remittance-note]").textContent=firstNeed?
+      "First funds needed by "+dateLabel(firstNeed)+".":"Through "+dateLabel(through)+".";
+    launcher.textContent=target?"Plan a remittance":"Review plan";
+  }
+  function keepPlan() {
+    rememberPlan({
+      ...Object.fromEntries(controls.map(input=>[input.name,input.type==="checkbox"?input.checked:input.value])),
+      arrivalCustomized
+    });
+    applySummary();
+    applied=true;
+  }
+  plan.onsubmit = event => {
+    event.preventDefault();
+    if(usePlan.disabled)return;
+    keepPlan();
+    dialog.close();
+  };
+  quoteButton.onclick = () => {
+    if(quoteButton.disabled||!plan.reportValidity())return;
+    showQuotes(true);
+    updateQuotes();
+    plan.elements.budget.focus();
+  };
+  container.querySelector("[data-hide-quotes]").onclick = () => {
+    showQuotes(false);
+    quoteButton.focus();
+  };
+  for (const form of providerForms) {
+    form.oninput = () => {
+      selectedQuote = null;
+      updatePlan();
+    };
+    form.onsubmit = event => {
+      event.preventDefault();
+      const quote = readQuote(form);
+      if (!quote.valid) return;
+      selectedQuote = quote;
+      updatePlan();
+      const due = sendDefault;
+      keepPlan();
+      dialog.close();
+      makeDraft({ provider:quote.provider, name:quote.provider+" remittance", plan:quote.principal, fee:quote.fee,
+        received:quote.cop, due, arrival:quote.arrival }, quote.concerns);
+    };
+  }
+  if(savedPlan){
+    for(const input of controls){
+      if(Object.hasOwn(savedPlan,input.name))input[input.type==="checkbox"?"checked":"value"]=savedPlan[input.name];
+    }
+    arrivalCustomized=Boolean(savedPlan.arrivalCustomized);
+  }
+  updatePlan();
+  if(savedPlan&&!usePlan.disabled)applySummary();
+}

@@ -1,5 +1,7 @@
 # Household Cash Flow
 
+[Open Household Budget v1.0 (Option D)](https://jluribe78-droid.github.io/household-cashflow/v2-d/). To use your local budget on GitHub Pages, export your JSON backup from the local app and import it from the published app in your browser.
+
 A static, browser-local app. Open it with a local static server (e.g. `python3 -m http.server 8000`), or put these files at the root of a GitHub repository and enable Pages from its branch root. There are no build steps, keys, external libraries, or live Google Sheet connection.
 
 Import your private JSON backup using the app. Keep that file outside the repository. Month data lives in the current browser profile and site origin. Export a backup before clearing browser data, changing sites, or moving to another device. This is projected cash flow: cleared and planned amounts affect the projection; unknown rows can make closing balances unavailable. Enter zero when an item truly has no cash flow. The opening balances are starting account cash in each currency. Internal remittances reduce USD and add the actual COP received. Record a fee separately. If budgeting credit card payments as cash outflows, avoid entering the same card purchases again as account cash outflows.
