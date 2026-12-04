@@ -1,3 +1,4 @@
+import { formatNoteSelection, noteLimit, renderEntryNote } from "./entry-notes.mjs";
 import syncConfig from "./sync-config.mjs?preview=sync-connected";
 import { budgetCloud } from "./sync-store.mjs";
 import { budgetSync } from "./sync-controller.mjs";
@@ -399,12 +400,13 @@ const entryColumns=[
  ["Status","Mark an entry as cleared once it posts."],
  ["Cash left","Cleared rows show the balance after posting. Upcoming rows show the expected balance, with same-day expected deposits counted after bills."],
  ["Coverage","Shows whether expected cash covers this bill. Selecting a card offsets the selected bill in the forecast."],
+ ["Notes","Add a note for this occurrence. Formatting and notes sync with your budget."],
  ["Actions","Edit the entry or open the confirmation to remove it."]
 ];
 function entrySubtotal(group,rows,figures,closed){
  const line=(label,amount,currency,missing=0)=>'<tr><th scope="row" colspan="3">'+label+
   '</th><td>'+cash(amount,currency)+(missing?'<small>'+missing+' '+(missing===1?"amount":"amounts")+' missing</small>':"")+
-  '</td><td colspan="'+(group==="remittances"?3:4)+'"></td></tr>';
+  '</td><td colspan="'+(group==="remittances"?4:5)+'"></td></tr>';
  const sumsFor=(currency,predicate)=>{
   const movements=rows.flatMap(row=>row.movements[currency]??[]).filter(predicate);
   return [movements.reduce((total,movement)=>total+(movement.amount??0),0),movements.filter(movement=>movement.amount===null).length];
@@ -426,7 +428,7 @@ function entrySubtotal(group,rows,figures,closed){
  const endingRow='<tr class="entries-closing"><th scope="row" colspan="5">'+closingLabel+'</th>'+
   '<td><strong class="'+(closing<0?(closed?"posted-negative":"forecast-negative"):"")+'">'+
   (closing===null?"Unknown":cash(closing,currency))+'</strong>'+(detail?'<small>'+detail+'</small>':"")+
-  '</td><td colspan="2"></td></tr>';
+  '</td><td colspan="3"></td></tr>';
  return line("Income subtotal",income,currency,incomeMissing)+line("Expense subtotal",expense,currency,expenseMissing)+endingRow;
 }
 function monthExpenseTotals(summary){
@@ -521,6 +523,12 @@ function entries(m,allReports){
    '<div class="schedule-cell schedule-readonly">'+contents+'</div>';
   return '<div class="schedule-stack">'+schedule+(r.autopay?'<small class="payment-method">Autopay</small>':"")+'</div>';
  };
+ const noteCell=r=>{
+  const content=r.memo?renderEntryNote(r.memo):"Add note";
+  if(!editable(r))return r.memo?'<div class="entry-note-text">'+content+'</div>':"—";
+  return '<button type="button" class="entry-note-button inline-cell tertiary" data-action="note:'+esc(r.id)+
+   '" aria-label="'+esc((r.memo?"Edit":"Add")+" note for "+r.name)+'">'+content+'</button>';
+ };
  const renderRow=({row:r,sourceMonth,movements})=>{
   const tx=r.kind==="transfer", income=r.kind==="income", cc=tx?"USD":r.cc, color=tx?"remittance":r.kind;
   const outgoing=movements[cc]?.find(movement=>!movement.fee);
@@ -550,6 +558,7 @@ function entries(m,allReports){
    '<div class="cleared-stack">'+(tx?transferStatus:status(outgoing?.actual?outgoing.amount:null,outgoing?.date)+(editable(r)?clearAction(r):""))+'</div>',
    tx?[movements.USD?after(r,"USD"):"",movements.COP?after(r,"COP"):""].filter(Boolean).join("<br>"):after(r,cc),
    ...(!tx?[income?"—":paymentPlan(r,cc,outgoing)]:[]),
+   noteCell(r),
    editable(r)?'<div class="entry-row-actions">'+editIcon(r)+removeIcon(r)+'</div>':""
   ]);
  };
@@ -624,7 +633,7 @@ function entries(m,allReports){
    status(payment.actual?payment.amount:null,payment.date),
    '<span class="'+(balance<0?"forecast-negative":"")+'">'+cash(balance,cc)+'</span>',
    '<div class="payment-plan">'+(payment.actual?"Paid from cash":shortfall({id},cc)||"From cash")+
-   (!closed&&!payment.actual?button("Record","record-card:"+source.row.id,"tertiary"):"")+'</div>',""
+   (!closed&&!payment.actual?button("Record","record-card:"+source.row.id,"tertiary"):"")+'</div>',"—",""
   ]);
  };
  return '<div class="movement-legend" aria-label="Entry type legend"><span>Legend</span>'+movement("income","Income in")+movement("expense","Expense out")+movement("remittance","Remittance between currencies")+'</div><div class="entries-layout">'+income+'<section class="expenses-panel"><div class="expenses-toolbar" id="expenses-toolbar"><div class="expenses-toolbar-box"><div class="split-head"><h2>Cash flow timeline</h2>'+(m.closed?"":'<div class="actions">'+button("Add expense","add:expense","primary")+button("Add remittance","add:transfer")+button("Manage cards","cards","tertiary")+'</div>')+'</div>'+
@@ -643,7 +652,7 @@ function entries(m,allReports){
    (!closed&&group!=="remittances"&&forecasts[group.toUpperCase()].incomplete?'<p class="muted cop-expense-reference">Upcoming balances are estimates. Undated entries are excluded from the timeline. Missing amounts can leave later balances blank.</p>':"")+
   (group==="cop"&&rows&&!closed?'<p class="muted cop-expense-reference" id="cop-expense-reference"></p>':"")+
    (group==="remittances"&&!m.closed?plannerMarkup(projection):"")+
-   (rows||forecasts[cc]?table(headers(group),rows||'<tr><td colspan="8">No entries in this currency.</td></tr>',
+   (rows||forecasts[cc]?table(headers(group),rows||'<tr><td colspan="9">No entries in this currency.</td></tr>',
     "entries-table",tableLabel,entrySubtotal(group,entries,current[cc],closed)):'<p class="muted">No entries in this group.</p>')+'</div>';
  }).join("")+monthExpenseTotals(allReports[month])+'</section></div>';
 }
@@ -1199,6 +1208,38 @@ function action(raw){
    Object.assign(r,edited);
    if(schoolEstimated(r))refreshSchoolEstimates(state);
   });
+  return;
+ }
+ if(a==="note"&&m&&!m.closed){
+  const r=m.rows.find(item=>item.id===arg);
+  if(!r)return;
+  form("Entry note",'<p><strong>'+esc(r.name)+'</strong></p>'+
+   '<div class="actions note-format" role="group" aria-label="Note formatting">'+
+   '<button type="button" data-format="bold"><strong>Bold</strong></button>'+
+   '<button type="button" data-format="italic"><em>Italic</em></button>'+
+   '<button type="button" data-format="bullets">Bullets</button></div>'+
+   '<label for="entry-note">Note</label><textarea id="entry-note" name="memo" rows="6" maxlength="'+noteLimit+'">'+esc(r.memo??"")+'</textarea>'+
+   '<div class="note-preview"><strong>Preview</strong><div data-note-preview></div></div>',data=>{
+   const memo=data.get("memo").trim();
+   if(memo.length>noteLimit)throw Error("Keep this note within "+noteLimit+" characters.");
+   if(memo)r.memo=memo;
+   else delete r.memo;
+  });
+  const dialog=$("dialog"), text=$("entry-note"), preview=dialog.querySelector("[data-note-preview]");
+  const renderPreview=()=>{preview.innerHTML=text.value?renderEntryNote(text.value):'<span class="muted">No note yet</span>';};
+  text.addEventListener("input",renderPreview);
+  dialog.querySelectorAll("[data-format]").forEach(control=>{
+   control.onclick=()=>{
+    const selection=formatNoteSelection(text.value,text.selectionStart,text.selectionEnd,control.dataset.format);
+    if(selection.value.length>noteLimit)return;
+    text.value=selection.value;
+    text.focus();
+    text.setSelectionRange(selection.start,selection.end);
+    renderPreview();
+   };
+  });
+  renderPreview();
+  text.focus();
   return;
  }
  if(a==="edit"&&!m.closed){const r=m.rows.find(r=>r.id===arg);if(r)entry(r,r.kind);return;}
