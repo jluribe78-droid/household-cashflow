@@ -401,7 +401,7 @@ const entryColumns=[
  ["Coverage","Shows whether expected cash covers this bill. Selecting a card offsets the selected bill in the forecast."],
  ["Actions","Edit the entry or open the confirmation to remove it."]
 ];
-function entrySubtotal(group,rows){
+function entrySubtotal(group,rows,figures,closed){
  const line=(label,amount,currency,missing=0)=>'<tr><th scope="row" colspan="3">'+label+
   '</th><td>'+cash(amount,currency)+(missing?'<small>'+missing+' '+(missing===1?"amount":"amounts")+' missing</small>':"")+
   '</td><td colspan="'+(group==="remittances"?3:4)+'"></td></tr>';
@@ -418,7 +418,16 @@ function entrySubtotal(group,rows){
  const currency=group==="usd"?"USD":"COP";
  const [income,incomeMissing]=sumsFor(currency,movement=>movement.type==="income");
  const [expense,expenseMissing]=sumsFor(currency,movement=>movement.type==="expense");
- return line("Income subtotal",income,currency,incomeMissing)+line("Expense subtotal",expense,currency,expenseMissing);
+ const closing=figures.ending;
+ const closingLabel=closed?"Confirmed closing balance":"Projected closing balance";
+ const detail=closed?"":closing===null?
+  (figures.opening===null?"Opening balance missing":"Expected amounts missing"):
+  figures.unscheduled?"Includes undated entries":"";
+ const endingRow='<tr class="entries-closing"><th scope="row" colspan="5">'+closingLabel+'</th>'+
+  '<td><strong class="'+(closing<0?(closed?"posted-negative":"forecast-negative"):"")+'">'+
+  (closing===null?"Unknown":cash(closing,currency))+'</strong>'+(detail?'<small>'+detail+'</small>':"")+
+  '</td><td colspan="2"></td></tr>';
+ return line("Income subtotal",income,currency,incomeMissing)+line("Expense subtotal",expense,currency,expenseMissing)+endingRow;
 }
 function monthExpenseTotals(summary){
  const rows=currencies.map(c=>{
@@ -634,7 +643,8 @@ function entries(m,allReports){
    (!closed&&group!=="remittances"&&forecasts[group.toUpperCase()].incomplete?'<p class="muted cop-expense-reference">Upcoming balances are estimates. Undated entries are excluded from the timeline. Missing amounts can leave later balances blank.</p>':"")+
   (group==="cop"&&rows&&!closed?'<p class="muted cop-expense-reference" id="cop-expense-reference"></p>':"")+
    (group==="remittances"&&!m.closed?plannerMarkup(projection):"")+
-   (rows?table(headers(group),rows,"entries-table",tableLabel,entrySubtotal(group,entries)):'<p class="muted">No entries in this group.</p>')+'</div>';
+   (rows||forecasts[cc]?table(headers(group),rows||'<tr><td colspan="8">No entries in this currency.</td></tr>',
+    "entries-table",tableLabel,entrySubtotal(group,entries,current[cc],closed)):'<p class="muted">No entries in this group.</p>')+'</div>';
  }).join("")+monthExpenseTotals(allReports[month])+'</section></div>';
 }
 function editStream(trigger){

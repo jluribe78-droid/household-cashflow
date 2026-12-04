@@ -205,3 +205,15 @@
 #sync-actions[hidden] { display: none; }
 #sync-status { color: #c5d3e6; font-size: var(--type-small); }
 .app-header #sync-control { color: white; }
+
+.expenses-panel .entries-table tfoot .entries-closing :is(th, td) {
+  border-block-start: 1px solid var(--line);
+}
+.expenses-panel .entries-table tfoot .entries-closing td:nth-child(2) {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+.expenses-panel .entries-table tfoot .entries-closing small {
+  color: var(--muted);
+  white-space: normal;
+}
