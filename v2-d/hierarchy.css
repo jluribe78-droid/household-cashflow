@@ -118,7 +118,7 @@ button.inline-cell:focus-visible, button.icon-edit:focus-visible {
 .budget-form [data-confirm-remove] { border-color: var(--expense); }
 .budget-form .source-options label { display: flex; align-items: center; gap: .55rem; padding-block: .28rem; }
 .budget-form .source-options input { accent-color: var(--accent); }
-.budget-form select, .inline-editor select, .month-picker-panel select {
+.budget-form select, .inline-editor select, .month-picker-panel select, .density-control select {
   appearance: none;
   padding-inline-end: 1.95rem !important;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23144787' stroke-width='1.65' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 6 8 10.5 12.5 6'/%3E%3C/svg%3E");
