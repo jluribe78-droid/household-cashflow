@@ -1,3 +1,4 @@
+import { calendarWeeks, entryStatus } from "./month-calendar.mjs";
 import { formatNoteSelection, noteLimit, renderEntryNote } from "./entry-notes.mjs";
 import syncConfig from "./sync-config.mjs?preview=sync-connected";
 import { budgetCloud } from "./sync-store.mjs";
@@ -281,7 +282,9 @@ function refreshReferenceRate(){
  }
  showReferenceRate();
 }
+let renderedDay="";
 function render(){
+ renderedDay=localDay();
  closeEntryHelp();
  toolbarObserver.disconnect();
  const all=keys(), latest=all.at(-1);
@@ -320,6 +323,30 @@ function render(){
   toolbar.parentElement.style.setProperty("--expenses-toolbar-height",toolbar.offsetHeight+"px");
   toolbarObserver.observe(toolbar);
  }
+}
+const collapsedIncome=new Set();
+const densities=["Airy","Standard","Compact"];
+let tableDensity="Airy";
+try{const saved=localStorage.getItem("household-table-density");if(densities.includes(saved))tableDensity=saved;}catch{}
+function incomeCalendar(summary,heading="h3"){
+ const today=localDay(), weeks=calendarWeeks(month);
+ const paydays=currencies.flatMap(cc=>summary[cc].events.filter(e=>e.type==="income"&&(e.mode==="actual"||e.stays))
+  .map(e=>({date:e.mode==="actual"?e.posted||e.due:e.due,name:e.name,amount:e.mode==="actual"?e.actual:e.plan})))
+  .filter(e=>e.date?.startsWith(month)&&e.amount!==0).sort((a,b)=>a.date.localeCompare(b.date));
+ const byDate=Object.groupBy(paydays,e=>e.date);
+ const dateCells=weeks.map(week=>'<tr>'+week.map(date=>{
+  if(!date)return "<td></td>";
+  const payments=byDate[date];
+  const current=date===today;
+  return '<td'+(current?' aria-current="date"':'')+'><time datetime="'+date+'">'+Number(date.slice(-2))+'</time>'+
+   (payments?'<span class="calendar-pay" aria-label="'+esc(payments.length===1?"1 income entry":payments.length+" income entries")+'">•</span>':"")+'</td>';
+ }).join("")+'</tr>').join("");
+ return '<div class="income-calendar"><'+heading+'>Pay calendar</'+heading+'><p class="muted">'+weeks.length+' calendar weeks · Today '+paydayLabel(today)+'</p>'+
+  '<table aria-label="'+monthName(month)+' pay calendar"><thead><tr>'+
+  ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d=>'<th scope="col">'+d+'</th>').join("")+
+  '</tr></thead><tbody>'+dateCells+'</tbody></table>'+
+  (paydays.length?'<ul class="calendar-paydays">'+paydays.map(e=>'<li><time datetime="'+e.date+'">'+paydayLabel(e.date)+'</time> '+esc(e.name)+'</li>').join("")+'</ul>':
+   '<p class="muted">No paydays scheduled this month.</p>')+'</div>';
 }
 function overview(m,summary){
  const available=(value,c)=>value===null?"Unknown":cash(value,c);
@@ -380,7 +407,7 @@ function overview(m,summary){
   return '<details class="overview-timeline"><summary>'+c+' cash timeline</summary>'+
    (rows?table(["Date","Movement",m.closed?"Cleared end of day":"Projected end of day"],rows,"overview-timeline-table",c+" daily cash timeline"):'<p class="muted">No dated movements this month.</p>')+'</details>';
  }).join("");
- return '<div class="overview-layout"><div class="overview-section"><h2>Cash by currency</h2><div class="cards overview-cards">'+cards+'</div></div>'+
+ return '<div class="overview-layout"><section class="overview-section">'+incomeCalendar(summary,"h2")+'</section><div class="overview-section"><h2>Cash by currency</h2><div class="cards overview-cards">'+cards+'</div></div>'+
   '<section class="overview-section"><div class="split-head"><h2>Upcoming bills</h2><a href="#expenses-usd" data-overview-entry>Open expense entries</a></div>'+
   (m.closed?'<p class="muted">This month is closed.</p>':nextBills?'<ul class="overview-bills">'+nextBills+'</ul>':'<p class="muted">No dated unpaid bills this month.</p>')+'</section>'+
   '<section class="overview-section"><div class="split-head"><h2>Monthly activity</h2><a href="#expenses-remittances" data-overview-entry>Open remittances</a></div>'+
@@ -507,7 +534,11 @@ function entries(m,allReports){
    (editable(r)?button("Use card","cover-card:"+r.id,"tertiary"):"")+'</div>';
  };
  const editIcon=r=>!editable(r)?"":'<button type="button" class="icon-edit tertiary" data-action="edit:'+esc(r.id)+'" aria-label="'+esc("Edit "+r.name)+'" title="Edit entry"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5.5 4 4M4 20l4.8-.9L20 7.9a2.8 2.8 0 0 0-4-4L4.9 15.1 4 20Z"/></svg></button>';
- const status=(amount,date)=>'<span class="entry-status '+(amount!==null&&date?'is-cleared':'is-pending')+'">'+(amount!==null&&date?"Cleared":"Pending")+'</span>';
+ const today=localDay();
+ const status=(amount,posted,due="",planned=null)=>{
+  const label=entryStatus(amount,posted,due,planned,today,closed);
+  return '<span class="entry-status is-'+label.toLowerCase().replace(" ","-")+'">'+label+'</span>';
+ };
  const removeIcon=r=>!editable(r)?"":'<button type="button" class="icon-edit icon-remove tertiary" data-action="remove-entry:'+esc(r.id)+'" aria-label="'+esc("Remove "+r.name)+'" title="Remove entry"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></svg></button>';
  const scheduleCell=(r,date,posted=false,arrival="")=>{
   const repeat=repeatValue(r);
@@ -544,8 +575,8 @@ function entries(m,allReports){
    (fee?'<small>Fee '+inline(r,fee.actual?"feeActual":"fee","USD fee",cash(fee.amount,"USD"))+'</small>':"")+
    (outgoing&&incoming?rateLabel(outgoing.amount,incoming.amount,outgoing.actual&&incoming.actual):""):"";
   const transferStatus=tx?
-   (outgoing?'<small>USD</small>'+status(outgoing.actual?outgoing.amount:null,outgoing.date)+(editable(r)?clearAction(r,"USD"):""):"")+
-   (incoming?'<small>COP</small>'+status(incoming.actual?incoming.amount:null,incoming.date)+(editable(r)?clearAction(r,"COP"):""):""):"";
+   (outgoing?'<small>USD</small>'+status(outgoing.actual?outgoing.amount:null,r.actualDate,r.due,outgoing.amount)+(editable(r)?clearAction(r,"USD"):""):"")+
+   (incoming?'<small>COP</small>'+status(incoming.actual?incoming.amount:null,r.arrivalActual)+(editable(r)?clearAction(r,"COP"):""):""):"";
   const warning=shortfall(r,cc);
   return tr([
    "<strong>"+inline(r,"name","name")+"</strong>"+(tx?warning:"")+
@@ -555,7 +586,7 @@ function entries(m,allReports){
    movement(color,tx?"Remittance from USD to COP":income?"Income":"Expense",true),
    scheduleCell(r,date,(outgoing??fee??incoming)?.actual,arrivalLabel),
    mainAmount+transferAmounts+estimate,
-   '<div class="cleared-stack">'+(tx?transferStatus:status(outgoing?.actual?outgoing.amount:null,outgoing?.date)+(editable(r)?clearAction(r):""))+'</div>',
+   '<div class="cleared-stack">'+(tx?transferStatus:status(outgoing?.actual?outgoing.amount:null,r.actualDate,income?"":r.due,outgoing?.amount)+(editable(r)?clearAction(r):""))+'</div>',
    tx?[movements.USD?after(r,"USD"):"",movements.COP?after(r,"COP"):""].filter(Boolean).join("<br>"):after(r,cc),
    ...(!tx?[income?"—":paymentPlan(r,cc,outgoing)]:[]),
    noteCell(r),
@@ -586,12 +617,15 @@ function entries(m,allReports){
  '<details class="income-settings"><summary>Income settings <span class="disclosure-icon" aria-hidden="true"></span></summary><div class="income-settings-panel">'+
  button('<strong>Household members</strong><small>Add people who receive income.</small>',"household-members")+
  button('<strong>Income sources</strong><small>Manage paychecks, freelance work, rent and other sources.</small>',"income-sources")+'</div></details></div>')+
- '<div class="income-groups">'+owners.map((person,i)=>{
+ incomeCalendar(current)+'<div class="income-groups">'+owners.map((person,i)=>{
   const byPerson=incomeRows.filter(({row:r})=>incomePerson(r)===person);
   const schedulesForPerson=incomeSchedules(person);
   const sources=[...new Set([...(i<2?["paycheck"]:[]),...byPerson.map(({row:r})=>incomeSource(r)),
    ...schedulesForPerson.map(([,rule])=>incomeSource(rule.template))])];
-  return '<div class="entry-group income-group"><div class="split-head"><h3>'+esc(person||"Unassigned")+'</h3>'+(m.closed?"":'<button type="button" class="tertiary" data-income-person="'+esc(person)+'" aria-label="'+esc(person?"Add income for "+person:"Add unassigned income")+'">Add</button>')+'</div>'+
+  return '<details class="entry-group income-group" data-income-group="'+esc(person)+'"'+(collapsedIncome.has(person)?"":" open")+'>'+
+   '<summary>'+esc(person||"Unassigned")+'</summary>'+
+   (m.closed?"":'<button type="button" class="tertiary" data-income-person="'+esc(person)+'" aria-label="'+
+    esc(person?"Add income for "+person:"Add unassigned income")+'">Add income</button>')+
    sources.map(source=>{
     const rows=byPerson.filter(({row:r})=>incomeSource(r)===source);
     const label=streamName(source);
@@ -612,7 +646,7 @@ function entries(m,allReports){
     const scheduleRows=(sourceSchedules.length?sourceSchedules:[[null,null]]).map(scheduleLine).join("");
     return '<section class="income-source"><h4>'+title+'</h4>'+scheduleRows+
      (rows.length?'<ul class="income-list">'+rows.map(incomeRow).join("")+'</ul>':'<p class="muted">No income from this source this month.</p>')+'</section>';
-   }).join("")+(sources.length?"":'<p class="muted">No income entered this month.</p>')+'</div>';
+   }).join("")+(sources.length?"":'<p class="muted">No income entered this month.</p>')+'</details>';
  }).join("")+'</div></section>';
  const groups=[["usd",countryHeading("USD"),r=>r.kind!=="transfer"&&r.cc==="USD"],["cop",countryHeading("COP"),r=>r.kind!=="transfer"&&r.cc==="COP"],["remittances","Remittances · USD to COP",r=>r.kind==="transfer"]];
  const firstMovement=record=>record.movements.USD?.find(item=>!item.fee)??record.movements.COP?.[0]??record.movements.USD?.[0];
@@ -630,14 +664,14 @@ function entries(m,allReports){
   return tr([
    '<strong>'+esc(source.row.cardPlan.name)+' payment</strong>'+'<small>For '+esc(source.row.name)+'</small>',
    movement("expense","Card payment out",true),'<div class="schedule-stack"><div class="schedule-cell schedule-readonly"><time class="schedule-date" datetime="'+esc(payment.date)+'">'+esc(paydayLabel(payment.date))+'</time></div></div>',cash(payment.amount,cc),
-   status(payment.actual?payment.amount:null,payment.date),
+   status(payment.actual?payment.amount:null,payment.date,payment.date,payment.amount),
    '<span class="'+(balance<0?"forecast-negative":"")+'">'+cash(balance,cc)+'</span>',
    '<div class="payment-plan">'+(payment.actual?"Paid from cash":shortfall({id},cc)||"From cash")+
    (!closed&&!payment.actual?button("Record","record-card:"+source.row.id,"tertiary"):"")+'</div>',"—",""
   ]);
  };
- return '<div class="movement-legend" aria-label="Entry type legend"><span>Legend</span>'+movement("income","Income in")+movement("expense","Expense out")+movement("remittance","Remittance between currencies")+'</div><div class="entries-layout">'+income+'<section class="expenses-panel"><div class="expenses-toolbar" id="expenses-toolbar"><div class="expenses-toolbar-box"><div class="split-head"><h2>Cash flow timeline</h2>'+(m.closed?"":'<div class="actions">'+button("Add expense","add:expense","primary")+button("Add remittance","add:transfer")+button("Manage cards","cards","tertiary")+'</div>')+'</div>'+
- '<nav class="entry-jump-links" aria-label="In this section"><span>In this section</span><a href="#expenses-usd">United States · USD</a><a href="#expenses-cop">Colombia · COP</a><a href="#expenses-remittances">Remittances</a></nav>'+
+ return '<div class="movement-legend" aria-label="Entry type legend"><span>Legend</span>'+movement("income","Income in")+movement("expense","Expense out")+movement("remittance","Remittance between currencies")+'</div><div class="entries-layout">'+income+'<section class="expenses-panel" data-density="'+tableDensity.toLowerCase()+'"><div class="expenses-toolbar" id="expenses-toolbar"><div class="expenses-toolbar-box"><div class="split-head"><h2>Cash flow timeline</h2>'+(m.closed?"":'<div class="actions">'+button("Add expense","add:expense","primary")+button("Add remittance","add:transfer")+button("Manage cards","cards","tertiary")+'</div>')+'</div>'+
+ '<div class="timeline-controls"><nav class="entry-jump-links" aria-label="In this section"><span>In this section</span><a href="#expenses-usd">United States · USD</a><a href="#expenses-cop">Colombia · COP</a><a href="#expenses-remittances">Remittances</a></nav><label class="density-control">Density <select id="table-density">'+options(densities,tableDensity)+'</select></label></div>'+
  '</div></div>'+
  groups.map(([group,title,include])=>{
   const entries=[...visible.values()].filter(({row})=>include(row));
@@ -1314,7 +1348,19 @@ document.addEventListener("click",e=>{
   document.querySelector('[data-tab="'+tab+'"]')?.focus({preventScroll:true});
  }
 });
+document.addEventListener("toggle",e=>{
+ if(!(e.target instanceof HTMLDetailsElement)||!e.target.isConnected||!e.target.hasAttribute("data-income-group"))return;
+ const person=e.target.dataset.incomeGroup;
+ if(e.target.open)collapsedIncome.delete(person);
+ else collapsedIncome.add(person);
+},true);
 document.addEventListener("change",e=>{
+ if(e.target.id==="table-density"){
+  tableDensity=e.target.value;
+  try{localStorage.setItem("household-table-density",tableDensity);}catch{}
+  e.target.closest(".expenses-panel").dataset.density=tableDensity.toLowerCase();
+  return;
+ }
  if(e.target.id==="month-picker-year"){
   $("month-picker-grid").innerHTML=monthChoices(keys(),e.target.value);
   return;
@@ -1424,6 +1470,11 @@ if(shortfallDemo){
  render();
  setupSync();
 }
-setInterval(()=>{if(!document.hidden)refreshReferenceRate();},60*1000);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)refreshReferenceRate();});
+function refreshVisibleView(){
+ if(document.hidden)return;
+ if(localDay()!==renderedDay&&!document.querySelector("dialog[open], .inline-editor"))render();
+ else refreshReferenceRate();
+}
+setInterval(refreshVisibleView,60*1000);
+document.addEventListener("visibilitychange",refreshVisibleView);
 if(entryAnchor())requestAnimationFrame(()=>$(entryAnchor())?.scrollIntoView());

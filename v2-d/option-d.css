@@ -233,3 +233,20 @@
 .note-bullet { padding-inline-start: .65rem; text-indent: -.65rem; }
 .note-preview { padding: var(--space-2); border: 1px solid var(--line); border-radius: var(--control-radius); }
 #entry-note { display: block; inline-size: 100%; resize: vertical; }
+
+.income-calendar { margin-block: var(--space-3); }
+.income-calendar :is(h2,h3,p) { margin-block: 0 var(--space-2); }
+.income-calendar table { table-layout: fixed; text-align: center; }
+.income-calendar :is(th,td) { padding: .25rem .1rem; }
+.income-calendar td { position: relative; }
+.income-calendar td[aria-current="date"] { background: var(--soft); color: var(--accent-dark); font-weight: 750; }
+.calendar-pay { color: var(--income); font-weight: 800; margin-inline-start: .15rem; }
+.calendar-paydays { padding-inline-start: 1.2rem; margin-block: var(--space-2) 0; font-size: var(--type-small); }
+.calendar-paydays time { font-weight: 650; margin-inline-end: .25rem; }
+.income-group > summary { font-size: 1.05rem; color: var(--ink); }
+.timeline-controls { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+.density-control { display: inline-flex; align-items: center; gap: .35rem; font-size: var(--type-small); }
+.expenses-panel[data-density="standard"] .entries-table :is(th,td) { padding-block: .45rem; }
+.expenses-panel[data-density="compact"] .entries-table :is(th,td) { padding-block: .25rem; }
+.expenses-panel[data-density="compact"] .entries-table .inline-cell { padding-block: .1rem; }
+.entry-status.is-past-due { background: #fbe8e9; color: #852129; }
