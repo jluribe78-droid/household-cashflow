@@ -117,7 +117,13 @@ const input=(label,name,value,type="text",extra="")=>'<label>'+label+'<input nam
 const number=(label,name,value,extra="")=>input(label,name,value,"number",'step="any" '+extra);
 const select=(label,name,values,value)=>'<label>'+label+'<select name="'+name+'">'+options(values,value)+'</select></label>';
 const n=(d,k)=>d.get(k)===""||d.get(k)===null?null:Number(d.get(k));
-const table=(headers,rows,cls="",label="Budget table",footer="")=>'<div class="scroll" tabindex="0" role="region" aria-label="'+esc(label)+'"><table class="'+cls+'"><thead><tr>'+headers.map(x=>'<th scope="col">'+x+'</th>').join("")+'</tr></thead><tbody>'+rows+'</tbody>'+(footer?'<tfoot>'+footer+'</tfoot>':"")+'</table></div>';
+const table=(headers,rows,cls="",label="Budget table",footer="")=>{
+ const timeline=cls==="entries-table";
+ const role=name=>timeline?' role="'+name+'"':"";
+ return '<div class="scroll" tabindex="0" role="region" aria-label="'+esc(label)+'"><table class="'+cls+'"'+role("table")+
+  '><thead'+role("rowgroup")+'><tr'+role("row")+'>'+headers.map(x=>'<th scope="col"'+role("columnheader")+'>'+x+'</th>').join("")+
+  '</tr></thead><tbody'+role("rowgroup")+'>'+rows+'</tbody>'+(footer?'<tfoot'+role("rowgroup")+'>'+footer+'</tfoot>':"")+'</table></div>';
+};
 const tr=cells=>'<tr>'+cells.map(c=>'<td>'+c+'</td>').join("")+'</tr>';
 const metric=(k,v)=>'<dt>'+k+'</dt><dd>'+v+'</dd>';
 function monthChoices(all,year){
@@ -430,10 +436,20 @@ const entryColumns=[
  ["Notes","Add a note for this occurrence. Formatting and notes sync with your budget."],
  ["Actions","Edit the entry or open the confirmation to remove it."]
 ];
+const timelineColumns=group=>entryColumns.filter(([label])=>group!=="remittances"||label!=="Coverage");
+function timelineRow(cells,group){
+ return '<tr class="timeline-row" role="row">'+cells.map((content,index)=>{
+  const label=timelineColumns(group)[index][0];
+  return '<td role="cell" data-field="'+label.toLowerCase().replace(" ","-")+'"'+
+   (!content||content==="—"?' data-empty':'')+'>'+
+   (["Schedule","Amount","Status","Cash left","Coverage","Notes"].includes(label)?
+    '<span class="mobile-field-label" aria-hidden="true">'+label+'</span>':"")+content+'</td>';
+ }).join("")+'</tr>';
+}
 function entrySubtotal(group,rows,figures,closed){
- const line=(label,amount,currency,missing=0)=>'<tr><th scope="row" colspan="3">'+label+
-  '</th><td>'+cash(amount,currency)+(missing?'<small>'+missing+' '+(missing===1?"amount":"amounts")+' missing</small>':"")+
-  '</td><td colspan="'+(group==="remittances"?4:5)+'"></td></tr>';
+ const line=(label,amount,currency,missing=0)=>'<tr role="row"><th role="rowheader" scope="row" colspan="3">'+label+
+  '</th><td role="cell">'+cash(amount,currency)+(missing?'<small>'+missing+' '+(missing===1?"amount":"amounts")+' missing</small>':"")+
+  '</td><td role="cell" colspan="'+(group==="remittances"?4:5)+'"></td></tr>';
  const sumsFor=(currency,predicate)=>{
   const movements=rows.flatMap(row=>row.movements[currency]??[]).filter(predicate);
   return [movements.reduce((total,movement)=>total+(movement.amount??0),0),movements.filter(movement=>movement.amount===null).length];
@@ -452,10 +468,10 @@ function entrySubtotal(group,rows,figures,closed){
  const detail=closed?"":closing===null?
   (figures.opening===null?"Opening balance missing":"Expected amounts missing"):
   figures.unscheduled?"Includes undated entries":"";
- const endingRow='<tr class="entries-closing"><th scope="row" colspan="5">'+closingLabel+'</th>'+
-  '<td><strong class="'+(closing<0?(closed?"posted-negative":"forecast-negative"):"")+'">'+
+ const endingRow='<tr class="entries-closing" role="row"><th role="rowheader" scope="row" colspan="5">'+closingLabel+'</th>'+
+  '<td role="cell"><strong class="'+(closing<0?(closed?"posted-negative":"forecast-negative"):"")+'">'+
   (closing===null?"Unknown":cash(closing,currency))+'</strong>'+(detail?'<small>'+detail+'</small>':"")+
-  '</td><td colspan="3"></td></tr>';
+  '</td><td role="cell" colspan="3"></td></tr>';
  return line("Income subtotal",income,currency,incomeMissing)+line("Expense subtotal",expense,currency,expenseMissing)+endingRow;
 }
 function monthExpenseTotals(summary){
@@ -578,7 +594,7 @@ function entries(m,allReports){
    (outgoing?'<small>USD</small>'+status(outgoing.actual?outgoing.amount:null,r.actualDate,r.due,outgoing.amount)+(editable(r)?clearAction(r,"USD"):""):"")+
    (incoming?'<small>COP</small>'+status(incoming.actual?incoming.amount:null,r.arrivalActual)+(editable(r)?clearAction(r,"COP"):""):""):"";
   const warning=shortfall(r,cc);
-  return tr([
+  return timelineRow([
    "<strong>"+inline(r,"name","name")+"</strong>"+(tx?warning:"")+
    (income?'<small>'+inline(r,"incomeOwner","household member",esc(incomePerson(r)||"Unassigned"))+' · '+esc(streamName(incomeSource(r)))+'</small>':"")+(schoolEstimated(r)&&r.actual===null?'<small>School estimate</small>':"")+
    (sourceMonth!==month?'<small>Entry from '+monthName(sourceMonth)+'</small>':"")+
@@ -591,9 +607,9 @@ function entries(m,allReports){
    ...(!tx?[income?"—":paymentPlan(r,cc,outgoing)]:[]),
    noteCell(r),
    editable(r)?'<div class="entry-row-actions">'+editIcon(r)+removeIcon(r)+'</div>':""
-  ]);
+  ],tx?"remittances":cc.toLowerCase());
  };
- const headers=group=>entryColumns.filter(([label])=>group!=="remittances"||label!=="Coverage").map(([label,description])=>'<span class="entry-column-heading">'+label+
+ const headers=group=>timelineColumns(group).map(([label,description])=>'<span class="entry-column-heading">'+label+
   entryHelp(label,label==="Cash left"&&closed?"This month is closed. Cash left shows the balance after each posted payment.":description)+'</span>');
  const incomeRow=({row:r})=>{
   const field=r.actual!==null?"actual":"plan";
@@ -661,16 +677,16 @@ function entries(m,allReports){
  const renderCardPayment=(id,payment,cc)=>{
   const source=records.get(id.slice(0,-5));
   const balance=(payment.actual?postedBalances[cc]:forecasts[cc].balances).get(id)?.value??null;
-  return tr([
+  return timelineRow([
    '<strong>'+esc(source.row.cardPlan.name)+' payment</strong>'+'<small>For '+esc(source.row.name)+'</small>',
    movement("expense","Card payment out",true),'<div class="schedule-stack"><div class="schedule-cell schedule-readonly"><time class="schedule-date" datetime="'+esc(payment.date)+'">'+esc(paydayLabel(payment.date))+'</time></div></div>',cash(payment.amount,cc),
    status(payment.actual?payment.amount:null,payment.date,payment.date,payment.amount),
    '<span class="'+(balance<0?"forecast-negative":"")+'">'+cash(balance,cc)+'</span>',
    '<div class="payment-plan">'+(payment.actual?"Paid from cash":shortfall({id},cc)||"From cash")+
    (!closed&&!payment.actual?button("Record","record-card:"+source.row.id,"tertiary"):"")+'</div>',"—",""
-  ]);
+  ],cc.toLowerCase());
  };
- return '<div class="movement-legend" aria-label="Entry type legend"><span>Legend</span>'+movement("income","Income in")+movement("expense","Expense out")+movement("remittance","Remittance between currencies")+'</div><div class="entries-layout">'+income+'<section class="expenses-panel" data-density="'+tableDensity.toLowerCase()+'"><div class="expenses-toolbar" id="expenses-toolbar"><div class="expenses-toolbar-box"><div class="split-head"><h2>Cash flow timeline</h2>'+(m.closed?"":'<div class="actions">'+button("Add expense","add:expense","primary")+button("Add remittance","add:transfer")+button("Manage cards","cards","tertiary")+'</div>')+'</div>'+
+ return '<a href="#expenses-usd" class="mobile-timeline-jump">Jump to cash flow</a><div class="movement-legend" aria-label="Entry type legend"><span>Legend</span>'+movement("income","Income in")+movement("expense","Expense out")+movement("remittance","Remittance between currencies")+'</div><div class="entries-layout">'+income+'<section class="expenses-panel" data-density="'+tableDensity.toLowerCase()+'"><div class="expenses-toolbar" id="expenses-toolbar"><div class="expenses-toolbar-box"><div class="split-head"><h2>Cash flow timeline</h2>'+(m.closed?"":'<div class="actions">'+button("Add expense","add:expense","primary")+button("Add remittance","add:transfer")+button("Manage cards","cards","tertiary")+'</div>')+'</div>'+
  '<div class="timeline-controls"><nav class="entry-jump-links" aria-label="In this section"><span>In this section</span><a href="#expenses-usd">United States · USD</a><a href="#expenses-cop">Colombia · COP</a><a href="#expenses-remittances">Remittances</a></nav><label class="density-control">Density <select id="table-density">'+options(densities,tableDensity)+'</select></label></div>'+
  '</div></div>'+
  groups.map(([group,title,include])=>{

@@ -251,3 +251,91 @@
 .expenses-panel[data-density="compact"] .entries-table :is(th,td) { padding-block: .25rem; }
 .expenses-panel[data-density="compact"] .entries-table .inline-cell { padding-block: .1rem; }
 .entry-status.is-past-due { background: #fbe8e9; color: #852129; }
+
+.mobile-timeline-jump,
+.mobile-field-label { display: none; }
+
+@media (max-width: 640px), (max-width: 960px) and (pointer: coarse) {
+  .app-header { gap: var(--space-2); }
+  .app-header > .actions { max-inline-size: 100%; }
+  .month-header .opening-summary { inline-size: 100%; }
+  .tab-strip { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .tab-strip > button { min-height: 44px; white-space: normal; }
+  .mobile-timeline-jump {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-block: var(--space-1);
+  }
+  .timeline-controls { align-items: flex-start; }
+  .expenses-panel .entries-table { display: block; min-inline-size: 0; }
+  .expenses-panel .entries-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .expenses-panel .entries-table thead button { visibility: hidden; }
+  .expenses-panel .entries-table :is(tbody,tfoot) { display: block; }
+  .expenses-panel .entries-table .timeline-row {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+    align-items: start;
+    gap: var(--space-2) var(--space-3);
+    padding: var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--control-radius);
+    margin-block-end: var(--space-2);
+  }
+  .expenses-panel[data-density="standard"] .entries-table .timeline-row { padding-block: var(--space-2); }
+  .expenses-panel[data-density="compact"] .entries-table .timeline-row {
+    padding-block: var(--space-1);
+    row-gap: var(--space-1);
+  }
+  .expenses-panel .entries-table tbody .timeline-row > td[data-field] {
+    display: block;
+    position: static;
+    width: auto;
+    min-inline-size: 0;
+    max-inline-size: none;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    text-align: start;
+    white-space: normal;
+  }
+  .expenses-panel .entries-table tbody .timeline-row > td[data-field][data-empty] { display: none; }
+  .expenses-panel .entries-table tbody .timeline-row > :is([data-field="type"],[data-field="amount"],[data-field="cash-left"]) {
+    text-align: end;
+  }
+  .timeline-row [data-field="coverage"] { grid-column: 1 / -1; }
+  .timeline-row [data-field="notes"] { grid-column: 1; }
+  .timeline-row [data-field="actions"] { grid-column: 2; align-self: end; }
+  .timeline-row .cleared-stack { justify-items: start; align-items: flex-start; }
+  .expenses-panel .timeline-row .cleared-stack .quick-clear { margin-inline-start: 0; }
+  .timeline-row [data-field="actions"] .entry-row-actions { justify-content: flex-end; }
+  .timeline-row .mobile-field-label {
+    display: block;
+    margin-block-end: .15rem;
+    color: var(--muted);
+    font-size: var(--type-small);
+    font-weight: 600;
+  }
+  .timeline-row [data-field="item"] .inline-cell,
+  .timeline-row [data-field="notes"] .inline-cell,
+  .timeline-row [data-field="schedule"] .schedule-cell,
+  .timeline-row [data-field="schedule"] .schedule-stack > .payment-method { padding-inline-start: 0; }
+  .timeline-row [data-field="amount"] .inline-cell { padding-inline-end: 0; }
+  .expenses-panel .entries-table .timeline-row :is(.icon-edit,.quick-clear) { min-height: 44px; }
+  .timeline-row .icon-edit { min-width: 44px; }
+  .expenses-panel .entries-table tfoot tr {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+  }
+  .expenses-panel .entries-table tfoot :is(th,td) { width: auto; }
+  .expenses-panel .entries-table tfoot td:last-child { display: none; }
+  .expenses-panel .entries-table tfoot th { text-align: start; }
+  dialog { max-block-size: calc(100dvh - 1.5rem); }
+  :is(.budget-form,.planner-form,.inline-editor) :is(input,select,textarea) { font-size: 1rem; }
+}
