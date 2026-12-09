@@ -26,8 +26,9 @@ export function plannerMarkup(projection,unsentTransfers) {
   const note = missing ? "Enter available COP to calculate how much to send." : projection.firstNeed ?
     "First funds needed by " + dateLabel(projection.firstNeed) + "." : projection.incomplete ?
     "Some movements still need a date or amount." : "Based on this month’s expected movements.";
+  const balance = missing ? "" : "COP opening balance · "+displayCop(projection.available)+". ";
   return '<div class="remittance-planner" id="remittance-planner"><div class="remittance-plan-summary">'+
-    '<div aria-live="polite"><strong data-remittance-summary>'+title+'</strong><p class="muted" data-remittance-note>'+note+'</p>'+
+    '<div aria-live="polite"><strong data-remittance-summary>'+title+'</strong><p class="muted" data-remittance-note>'+balance+note+'</p>'+
     '<p class="muted" data-remittance-skip hidden>'+(unsentTransfers===1?"If you won’t send the scheduled transfer, choose Skip this transfer on its row.":"If you won’t send a scheduled transfer, choose Skip this transfer on its row.")+'</p></div>'+
     '<button type="button" data-open-planner>'+(missing?"Enter available COP":projection.target?"Plan a remittance":"Review plan")+'</button></div>'+
     '<dialog class="planner-dialog" aria-labelledby="planner-dialog-title"><div data-planner-editor></div></dialog></div>';
@@ -46,10 +47,11 @@ export function mountPlanner(root, period, month, { makeDraft, today, savedPlan,
     '<div class="planner-dialog-heading"><h2 id="planner-dialog-title">Plan a remittance</h2></div>'+
     '<form class="planner-form budget-form"><div class="planner-funding" aria-live="polite"><span>Still to send</span><strong data-planner-amount></strong><p data-planner-need></p></div>'+
     '<div class="fields planner-main-fields">'+
-    field("Available COP for this plan", "available", 'type="number" min="0" step="1" inputmode="numeric" placeholder="Use budget balance"')+
+    field("Available COP for this plan", "available", 'type="number" min="0" step="1" inputmode="numeric" aria-describedby="planner-balance-hint" placeholder="Use budget balance"')+
     field("From", "from", dateBounds + ' value="' + start + '" required') +
     field("Through", "through", dateBounds + ' value="' + end + '" required') +
-    '</div><p class="muted planner-caption">Available COP is the starting balance for this date range. An override applies only to this plan.</p>'+
+    '</div><div class="planner-caption"><p class="muted" id="planner-balance-hint"></p>'+
+    '<button type="button" class="tertiary" data-use-budget-balance hidden>Use budget balance</button></div>'+
     '<details class="planner-disclosure"><summary>Set a different COP target</summary><div class="fields">'+
     field("Custom COP to send", "target", 'type="number" min="0" step="1" inputmode="numeric" placeholder="Use projected need"')+
     '</div></details>'+
@@ -91,6 +93,14 @@ export function mountPlanner(root, period, month, { makeDraft, today, savedPlan,
   const quoteButton = plan.querySelector("[data-show-quotes]");
   const usePlan = plan.querySelector("[data-use-plan]");
   const warning = container.querySelector("[data-planner-warning]");
+  const balanceHint = container.querySelector("#planner-balance-hint");
+  const useBudgetBalance = container.querySelector("[data-use-budget-balance]");
+  useBudgetBalance.onclick = () => {
+    plan.elements.available.value = "";
+    selectedQuote = null;
+    updatePlan();
+    plan.elements.available.focus();
+  };
   function showQuotes(open) {
     comparison.hidden = !open;
     quoteBudget.hidden = !open;
@@ -140,14 +150,24 @@ export function mountPlanner(root, period, month, { makeDraft, today, savedPlan,
       compareButton.disabled = true;
       showQuotes(false);
       warning.hidden = true;
+      balanceHint.textContent = "Choose a valid date range to see the budget balance.";
+      useBudgetBalance.hidden = true;
       usePlan.disabled = true;
       return;
     }
     const startDate = from.value, through = throughField.value;
     const balanceValue = number(plan, "available");
     const availableOverride = Number.isFinite(balanceValue) ? balanceValue : null;
-    const projection = copProjection(period, { start:startDate, end:through, availableOverride,
-      includeTransfers:plan.elements.includeTransfers.checked, includeIncome:plan.elements.includeIncome.checked });
+    const projectionOptions = { start:startDate, end:through,
+      includeTransfers:plan.elements.includeTransfers.checked, includeIncome:plan.elements.includeIncome.checked };
+    const budgetProjection = copProjection(period, projectionOptions);
+    const projection = availableOverride === null ? budgetProjection : copProjection(period, { ...projectionOptions, availableOverride });
+    const budgetLabel = startDate === start ? "COP opening balance" : "Budget COP available at the start";
+    balanceHint.textContent = budgetProjection.available === null ?
+      "COP opening balance is missing. Enter a balance for this plan or update the budget’s opening balance." :
+      budgetLabel+" · "+displayCop(budgetProjection.available)+". "+
+      (availableOverride === null ? "Used automatically when this field is blank." : "Your entered amount applies only to this plan.");
+    useBudgetBalance.hidden = availableOverride === null || budgetProjection.available === null;
     const override = number(plan, "target");
     const target = Number.isFinite(override) ? override : projection.target;
     const canUsePlan = target !== null;
@@ -201,7 +221,7 @@ export function mountPlanner(root, period, month, { makeDraft, today, savedPlan,
         (point.beforeExpected<0&&point.beforeExpected!==point.balance?'<small>Before expected funds: '+displayCop(point.beforeExpected)+'</small>':"")+'</td>'+
         '<td class="'+(balance<0?"danger":"")+'">'+displayCop(balance)+'</td></tr>';
     }).join("");
-    planningInputs = { target, budget, deadline, through, firstNeed:projection.firstNeed, incomplete:projection.incomplete, availableOverride, receipts:totals.receipts, startDate };
+    planningInputs = { target, budget, deadline, through, firstNeed:projection.firstNeed, incomplete:projection.incomplete, availableOverride, available:projection.available, budgetLabel, receipts:totals.receipts, startDate };
     if (!comparison.hidden) updateQuotes();
   }
 
@@ -239,10 +259,12 @@ export function mountPlanner(root, period, month, { makeDraft, today, savedPlan,
     updatePlan();
   });
   function applySummary() {
-    const {target,firstNeed,through,incomplete,availableOverride,receipts,startDate}=planningInputs;
+    const {target,firstNeed,through,incomplete,availableOverride,available,budgetLabel,receipts,startDate}=planningInputs;
     root.querySelector("[data-remittance-summary]").textContent=summaryTitle(target,incomplete,receipts);
     const range=dateLabel(startDate)+"–"+dateLabel(through);
-    const notes=[range+(availableOverride===null?".":" · "+displayCop(availableOverride)+" available for this plan.")];
+    const notes=[range+"."];
+    if(availableOverride!==null)notes.push(displayCop(availableOverride)+" available for this plan.");
+    else if(available!==null)notes.push(budgetLabel+" · "+displayCop(available)+".");
     if(firstNeed)notes.push("First funds needed by "+dateLabel(firstNeed)+".");
     if(incomplete)notes.push(incomplete+" undated or unpriced "+(incomplete===1?"movement is":"movements are")+" excluded.");
     root.querySelector("[data-remittance-note]").textContent=notes.join(" ");

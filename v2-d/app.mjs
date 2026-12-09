@@ -6,7 +6,7 @@ import { budgetSync } from "./sync-controller.mjs";
 import { defaultSchoolPay, schoolEstimatePrefix } from "./school-paycheck.mjs";
 import { entryForecast } from "./entry-forecast.mjs?preview=cash-left";
 import { copProjection } from "./remittance-planner.mjs?preview=cop-funding-range";
-import { plannerMarkup, mountPlanner } from "./remittance-ui.mjs?preview=skip-remittance";
+import { plannerMarkup, mountPlanner } from "./remittance-ui.mjs?preview=opening-cop";
 import { getReferenceRate, trmDay, trmSource } from "./reference-rate.mjs";
 import {validatePostingChange, reviewMonth, monthCsv} from "./ledger.mjs?preview=skip-remittance";
 import {blank,row,id,restore,report,canSkipRemittance,draftMonth,nextMonth,netEstimate,applyScenario,schedules,currencies,generated,occurrences,incomeGroups,incomeSource,incomeSources,incomePerson,markerCadence,seedSpouseForecast,backupPaycheckEstimate,refreshSchoolEstimates,usesSchoolCalendar} from "./model.mjs?preview=skip-remittance";
@@ -790,7 +790,7 @@ function entries(m,allReports){
      (rows.length?'<ul class="income-list">'+rows.map(incomeRow).join("")+'</ul>':'<p class="muted">No income from this source this month.</p>')+'</section>';
    }).join("")+(sources.length?"":'<p class="muted">No income entered this month.</p>')+'</details>';
  }).join("")+'</div></section>';
- const groups=[["usd",countryHeading("USD"),r=>r.kind!=="transfer"&&r.cc==="USD"],["cop",countryHeading("COP"),r=>r.kind!=="transfer"&&r.cc==="COP"],["remittances","Remittances · USD to COP",r=>r.kind==="transfer"]];
+ const groups=[["usd",countryHeading("USD"),r=>r.kind!=="transfer"&&r.cc==="USD"],["cop",countryHeading("COP"),r=>r.kind!=="transfer"&&r.cc==="COP"],["remittances",'<span class="entry-heading-icon" aria-hidden="true">'+movement("remittance","Remittances",true)+'</span> Remittances · USD to COP',r=>r.kind==="transfer"]];
  const firstMovement=record=>record.movements.USD?.find(item=>!item.fee)??record.movements.COP?.[0]??record.movements.USD?.[0];
  const byDate=(a,b)=>{
   const first=firstMovement(a), second=firstMovement(b);
