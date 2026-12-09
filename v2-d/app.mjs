@@ -8,8 +8,8 @@ import { entryForecast } from "./entry-forecast.mjs?preview=cash-left";
 import { copProjection } from "./remittance-planner.mjs?preview=cop-funding-range";
 import { plannerMarkup, mountPlanner } from "./remittance-ui.mjs?preview=planner-dialog";
 import { getReferenceRate, trmDay, trmSource } from "./reference-rate.mjs";
-import {validatePostingChange, reviewMonth, monthCsv} from "./ledger.mjs";
-import {blank,row,id,restore,report,draftMonth,nextMonth,netEstimate,applyScenario,schedules,currencies,generated,occurrences,incomeGroups,incomeSource,incomeSources,incomePerson,markerCadence,seedSpouseForecast,backupPaycheckEstimate,refreshSchoolEstimates,usesSchoolCalendar} from "./model.mjs?preview=cash-left";
+import {validatePostingChange, reviewMonth, monthCsv} from "./ledger.mjs?preview=coverage-correction";
+import {blank,row,id,restore,report,draftMonth,nextMonth,netEstimate,applyScenario,schedules,currencies,generated,occurrences,incomeGroups,incomeSource,incomeSources,incomePerson,markerCadence,seedSpouseForecast,backupPaycheckEstimate,refreshSchoolEstimates,usesSchoolCalendar} from "./model.mjs?preview=coverage-correction";
 const $=id=>document.getElementById(id);
 const shortfallDemo=new URLSearchParams(location.search).get("demo")==="shortfall";
 const key="household-budget-v2-option-d";
@@ -73,6 +73,8 @@ if(!shortfallDemo){
  try{const raw=localStorage.getItem(key);if(raw)state=restore(JSON.parse(raw));}catch{}
 }
 const cardNames=()=>state.cards??[];
+const canCorrectCoverage=r=>r.kind==="expense"&&!r.cardPlan?.posted&&
+ !(r.actual!==null&&state.months[(r.actualDate||r.due).slice(0,7)]?.closed);
 const keys=()=>Object.keys(state.months).sort();
 month=keys()[0];
 let noticeTimer;
@@ -438,7 +440,7 @@ const entryColumns=[
  ["Amount","Edit the amount when you receive the bill. A posted entry shows the confirmed amount."],
  ["Status","Mark an entry as cleared once it posts."],
  ["Cash left","Cleared uses posted activity. Projected includes upcoming bills and deposits through this entry. Same-day expected deposits count after bills. A negative projection shows how much cash you still need."],
- ["Coverage","Shows the payment method and whether expected cash covers the bill. Use Edit payment to choose cash or a card before the expense clears."],
+ ["Coverage","Shows the payment method and whether expected cash covers the bill. Use Edit payment to choose or correct cash or a card in an open month."],
  ["Notes","Add a note for this occurrence. Formatting and notes sync with your budget."],
  ["Actions","Edit the entry or open the confirmation to remove it."]
 ];
@@ -587,15 +589,15 @@ function entries(m,allReports){
   const posted=outgoing?.actual;
   const value=forecasts[cc].balances.get(r.id)?.value;
   const warning=posted?"":shortfall(r,cc);
-  const actionLabel=r.cardPlan?"Change card":value<0?"Use card":"Edit payment";
-  const edit=editable(r)&&!posted&&r.actual===null?
+  const actionLabel=r.cardPlan?"Change card":!posted&&value<0?"Use card":"Edit payment";
+  const edit=editable(r)&&canCorrectCoverage(r)?
    button(actionLabel,"cover-card:"+r.id,"tertiary"):"";
   if(r.cardPlan){
    const card=r.cardPlan;
    const charge=Math.min(card.charge,outgoing?.amount??card.charge);
    const remainder=Math.max(0,(outgoing?.amount??charge)-charge);
    const shortage=!posted&&!closed&&value<0?'<span class="funding-needed">Short '+cash(-value,cc).replace(' '+cc,'')+'</span>':"";
-   const detail=posted&&!card.due?"Planned card":cash(charge,cc)+" on card"+(remainder?" · "+cash(remainder,cc)+" from cash":"");
+   const detail=posted&&!card.due&&!card.appliesToPosted?"Planned card":cash(charge,cc)+" on card"+(remainder?" · "+cash(remainder,cc)+" from cash":"");
    return '<div class="payment-plan">'+shortage+'<strong>'+esc(card.name)+'</strong><small>'+detail+'</small>'+
     (card.due?'<small>'+(card.posted?"Paid ":"Pay ")+paydayLabel(card.posted||card.due)+'</small>':"")+edit+'</div>';
   }
@@ -971,7 +973,7 @@ function entry(old={},kind=old.kind,quotedDraft=false,focusPayment=false){
  const chosenStream=old.id?incomeSource(r):"";
  const archived=archivedSources();
  const expense=r.kind==="expense";
- const canEditPayment=expense&&r.actual===null&&!r.cardPlan?.posted;
+ const canEditPayment=canCorrectCoverage(r);
  const cards=canEditPayment?[...new Set([...cardNames(),...(r.cardPlan?[r.cardPlan.name]:[])])]:[];
  let newMember="";
  form(title,'<fieldset class="form-section"><legend>Entry details</legend><div class="fields">'+input("Name","name",r.name,"text","required")+
@@ -994,8 +996,9 @@ function entry(old={},kind=old.kind,quotedDraft=false,focusPayment=false){
   (canEditPayment?select("Pay with","paymentCard",["Cash",...cards],r.cardPlan?.name??"Cash"):
    '<p class="full"><strong>Pay with</strong> · '+esc(r.cardPlan?.name??"Cash")+'</p>')+
   '</div><p class="form-hint">'+(canEditPayment?(cards.length?
-   "A card shifts its share of this expense out of projected cash. Payment choices apply to this occurrence.":
-   "Add a card nickname in Manage cards to choose a card here."):"Payment choice is fixed after posting.")+'</p></fieldset>':"")+
+   (r.actual===null?"A card shifts its share of this expense out of projected cash.":"Correcting the payment method updates Cash Left and keeps the posted date and amount.")+
+   " Payment choices apply to this occurrence.":
+   "Add a card nickname in Manage cards to choose a card here."):"Coverage is locked for a closed posting month or a recorded card payment.")+'</p></fieldset>':"")+
  '<fieldset class="form-section"><legend>Cleared amounts</legend><div class="fields">'+
  number(tx?"Actual USD sent":"Cleared amount","actual",r.actual,'min="0"')+
  input(tx?"Actual send date":"Posted date","actualDate",r.actualDate,"date")+
@@ -1027,6 +1030,7 @@ function entry(old={},kind=old.kind,quotedDraft=false,focusPayment=false){
    edited.cardPlan=existing?
     {...existing,name:card,charge:Math.min(existing.charge,amount)}:
     {name:card,charge:amount,due:"",posted:""};
+   if(edited.actual!==null&&card!==existing?.name&&!edited.cardPlan.due)edited.cardPlan.appliesToPosted=true;
   }
  }
  if(edited.plan!==r.plan&&estimatedPaycheck(r))edited.note="";
@@ -1210,7 +1214,7 @@ function action(raw){
  }
  if(a==="cover-card"&&m&&!m.closed){
   const r=m.rows.find(row=>row.id===arg);
-  if(r?.kind==="expense"&&r.actual===null)entry(r,"expense",false,true);
+  if(r&&canCorrectCoverage(r))entry(r,"expense",false,true);
   return;
  }
  if(a.startsWith("record-card:")){

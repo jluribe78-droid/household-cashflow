@@ -24,9 +24,11 @@ export function validatePostingChange(months, previous, edited, today) {
     if (card.posted && (!edited.actualDate || card.posted < edited.actualDate))
       throw Error("Record the merchant charge before posting the card payment.");
   }
-  if (previous?.actualDate && months[monthOf(previous.actualDate)]?.closed &&
-      (previous.cardPlan?.charge ?? 0) !== (edited?.cardPlan?.charge ?? 0))
-    throw Error("Reopen the original posted month before changing its card charge.");
+  if (present(previous?.actual) && months[monthOf(previous.actualDate || previous.due)]?.closed &&
+      (previous.cardPlan?.name !== edited?.cardPlan?.name ||
+       previous.cardPlan?.charge !== edited?.cardPlan?.charge ||
+       previous.cardPlan?.appliesToPosted !== edited?.cardPlan?.appliesToPosted))
+    throw Error("Reopen the original posted month before changing its payment method.");
   const before = postingLegs(previous);
   const after = postingLegs(edited);
   for (let index = 0; index < Math.max(before.length, after.length); index++) {

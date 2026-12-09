@@ -42,7 +42,7 @@ export function row(key, old={}){
   note:old.kind==="transfer"&&old.received!==null?"Imported COP amount is a source-rate estimate.":""};
 }
 export const cardPlan = r => r.kind === "expense" ? r.cardPlan : null;
-const validCardPlan = p => p == null || (typeof p.name === "string" && p.name.trim() && Number.isFinite(p.charge) && p.charge > 0 && (p.due === "" || dateOk(p.due)) && (p.posted === "" || (p.due && dateOk(p.posted))));
+const validCardPlan = p => p == null || (typeof p.name === "string" && p.name.trim() && (p.appliesToPosted === undefined || typeof p.appliesToPosted === "boolean") && Number.isFinite(p.charge) && p.charge > 0 && (p.due === "" || dateOk(p.due)) && (p.posted === "" || (p.due && dateOk(p.posted))));
 const validRow=r=>r&&(r.memo===undefined||(typeof r.memo==="string"&&r.memo.length<=noteLimit))&&validCardPlan(r.cardPlan)&&typeof r.id==="string"&&typeof r.name==="string"&&typeof r.category==="string"&&
  ["income","expense","transfer"].includes(r.kind)&&currencies.includes(r.cc)&&
  ["plan","actual","received","receivedActual","fee","feeActual"].every(k=>number(r[k]))&&
@@ -164,7 +164,7 @@ function legs(r){
   const card=cardPlan(r);
   if(!card)return [expense];
   const charge=Math.min(card.charge,r.actual??r.plan??0);
-  if(!card.due)return [{...expense,cardCharge:r.actual===null?charge:0}];
+  if(!card.due)return [{...expense,cardCharge:r.actual===null||card.appliesToPosted?charge:0}];
   return [{...expense,cardCharge:charge},{
    cc:r.cc,type:"card-payment",plan:charge,actual:card.posted?charge:null,due:card.due,posted:card.posted
   }];
