@@ -590,9 +590,14 @@ function entries(m,allReports){
    (incoming?'<small>COP '+(incoming.actual?"received":"expected")+': '+inline(r,incoming.actual?"receivedActual":"received","COP amount",cash(incoming.amount,"COP"))+'</small>':"")+
    (fee?'<small>Fee '+inline(r,fee.actual?"feeActual":"fee","USD fee",cash(fee.amount,"USD"))+'</small>':"")+
    (outgoing&&incoming?rateLabel(outgoing.amount,incoming.amount,outgoing.actual&&incoming.actual):""):"";
+  const outgoingClear=editable(r)&&(!tx||outgoing)?clearAction(r,tx?"USD":""):"";
+  const incomingClear=editable(r)&&tx&&incoming?clearAction(r,"COP"):"";
+  const desktopClear=control=>control?'<span class="timeline-desktop-clear">'+control+'</span>':"";
   const transferStatus=tx?
-   (outgoing?'<small>USD</small>'+status(outgoing.actual?outgoing.amount:null,r.actualDate,r.due,outgoing.amount)+(editable(r)?clearAction(r,"USD"):""):"")+
-   (incoming?'<small>COP</small>'+status(incoming.actual?incoming.amount:null,r.arrivalActual)+(editable(r)?clearAction(r,"COP"):""):""):"";
+   (outgoing?'<small>USD</small>'+status(outgoing.actual?outgoing.amount:null,r.actualDate,r.due,outgoing.amount)+desktopClear(outgoingClear):"")+
+   (incoming?'<small>COP</small>'+status(incoming.actual?incoming.amount:null,r.arrivalActual)+desktopClear(incomingClear):""):"";
+  const mobileClear=outgoingClear||incomingClear?
+   '<div class="timeline-mobile-clear">'+outgoingClear+incomingClear+'</div>':"";
   const warning=shortfall(r,cc);
   return timelineRow([
    "<strong>"+inline(r,"name","name")+"</strong>"+(tx?warning:"")+
@@ -602,11 +607,11 @@ function entries(m,allReports){
    movement(color,tx?"Remittance from USD to COP":income?"Income":"Expense",true),
    scheduleCell(r,date,(outgoing??fee??incoming)?.actual,arrivalLabel),
    mainAmount+transferAmounts+estimate,
-   '<div class="cleared-stack">'+(tx?transferStatus:status(outgoing?.actual?outgoing.amount:null,r.actualDate,income?"":r.due,outgoing?.amount)+(editable(r)?clearAction(r):""))+'</div>',
+   '<div class="cleared-stack">'+(tx?transferStatus:status(outgoing?.actual?outgoing.amount:null,r.actualDate,income?"":r.due,outgoing?.amount)+desktopClear(outgoingClear))+'</div>',
    tx?[movements.USD?after(r,"USD"):"",movements.COP?after(r,"COP"):""].filter(Boolean).join("<br>"):after(r,cc),
    ...(!tx?[income?"—":paymentPlan(r,cc,outgoing)]:[]),
    noteCell(r),
-   editable(r)?'<div class="entry-row-actions">'+editIcon(r)+removeIcon(r)+'</div>':""
+   editable(r)?mobileClear+'<div class="entry-row-actions">'+editIcon(r)+removeIcon(r)+'</div>':""
   ],tx?"remittances":cc.toLowerCase());
  };
  const headers=group=>timelineColumns(group).map(([label,description])=>'<span class="entry-column-heading">'+label+
