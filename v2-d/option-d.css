@@ -573,7 +573,6 @@
   border-radius: var(--control-radius);
   background: #233b59;
 }
-.expenses-panel [data-field="type"] .expense-tone .movement-icon { background: var(--muted); }
 .app-header :is(button,a):focus-visible { outline-color: #adcfff; }
 
 @media (max-width: 640px), (max-width: 960px) and (pointer: coarse) {
@@ -589,4 +588,16 @@
   .planner-main-fields > :first-child { grid-column: 1 / -1; }
   .planner-dialog-actions { justify-content: start; }
   .planner-dialog-actions > [data-use-plan] { inline-size: 100%; }
+}
+
+.clear-label-compact,
+.timeline-desktop-clear .clear-label-full { display: none; }
+.timeline-desktop-clear .clear-label-compact { display: inline; }
+.expenses-panel .timeline-desktop-clear .quick-clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  margin: 0;
+  white-space: nowrap;
 }
