@@ -476,7 +476,6 @@
 .entries-table .timeline-row [data-field="amount"] :is(.expense-tone,.remittance-tone,.income-tone),
 .cash-left-value > span { white-space: nowrap; }
 .cash-left-value > span { font-weight: 700; }
-.entries-layout .entry-status:is(.is-cleared,.is-pending) { background: #edf1f5; color: #35495e; }
 .entry-status.is-covered { background: #e4f2ed; color: #145d42; }
 .entry-status.is-review { background: #fff0d6; color: #70440e; }
 .schedule-today { padding: .1rem .35rem; border-radius: .25rem; background: #e8effa; }
