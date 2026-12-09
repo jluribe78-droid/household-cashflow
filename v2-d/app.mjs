@@ -37,7 +37,10 @@ const movement=(kind,label,iconOnly=false,detail="")=>{
  '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg></span>'+
  (iconOnly?"":'<span>'+esc(label)+(detail?'<span class="movement-detail"> '+esc(detail)+'</span>':"")+'</span>')+'</span>';
 };
-const countryHeading=cc=>'<span class="country-flag" aria-hidden="true">'+(cc==="USD"?"🇺🇸":"🇨🇴")+'</span> '+(cc==="USD"?"United States · USD":"Colombia · COP");
+const countryFlag=cc=>'<span class="country-flag" aria-hidden="true">'+(cc==="USD"?"🇺🇸":"🇨🇴")+'</span>';
+const countryHeading=cc=>countryFlag(cc)+" "+(cc==="USD"?"United States · USD":"Colombia · COP");
+const currencyJump=(cc,country)=>'<a href="#expenses-'+cc.toLowerCase()+'" aria-label="'+country+' · '+cc+'">'+
+ countryFlag(cc)+'<span><span class="entry-jump-detail">'+country+' · </span>'+cc+'</span></a>';
 const expenseCadence=r=>r.cadenceChoice==="One time"?null:markerCadence(r.marker)??(r.source?"Monthly":null);
 const repeatLabel=(r,value)=>value==="One time"&&r.kind==="expense"?"One-time expense":value;
 const repeatValue=r=>state.rules[r.rule]?.frequency??(r.kind==="expense"?expenseCadence(r):null)??"One time";
@@ -57,7 +60,7 @@ const firstScheduledDate=(rule,start)=>{
 };
 const byPayday=(a,b)=>a.due.localeCompare(b.due);
 const localDay=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");};
-const entryAnchor=()=>["#expenses-usd","#expenses-cop","#expenses-remittances"].includes(location.hash)?location.hash.slice(1):"";
+const entryAnchor=()=>["#cash-flow-timeline","#expenses-usd","#expenses-cop","#expenses-remittances"].includes(location.hash)?location.hash.slice(1):"";
 let referenceRate=null, referenceRequest=null, referenceChecked=0, referenceDay="";
 const remittancePlans=new Map();
 let searchedMonth, entryQuery="";
@@ -746,13 +749,14 @@ function entries(m,allReports){
    (!closed&&!payment.actual?button("Record","record-card:"+source.row.id,"tertiary"):"")+'</div>',"—",""
   ],cc.toLowerCase(),[source.row.cardPlan.name,"card payment",source.row.name,cc]);
  };
- return '<a href="#expenses-usd" class="mobile-timeline-jump">Jump to cash flow</a><div class="movement-legend" role="group" aria-label="Entry type legend"><span class="movement-legend-title">Legend</span>'+movement("income","Income",false,"in")+movement("expense","Expense",false,"out")+movement("remittance","Remittance",false,"between currencies")+'</div><div class="entries-layout">'+income+'<section class="expenses-panel" data-density="'+tableDensity.toLowerCase()+'"><div class="expenses-toolbar" id="expenses-toolbar"><div class="expenses-toolbar-box"><div class="split-head"><h2>Cash flow timeline</h2>'+(m.closed?"":'<div class="actions">'+button("Add expense","add:expense","primary")+button("Add remittance","add:transfer")+button("Manage cards","cards","tertiary")+'</div>')+'</div>'+
+ return '<a href="#cash-flow-timeline" class="mobile-timeline-jump">Jump to cash flow</a><div class="movement-legend" role="group" aria-label="Entry type legend"><span class="movement-legend-title">Legend</span>'+movement("income","Income",false,"in")+movement("expense","Expense",false,"out")+movement("remittance","Remittance",false,"between currencies")+'</div><div class="entries-layout">'+income+'<section class="expenses-panel" id="cash-flow-timeline" aria-labelledby="cash-flow-heading" tabindex="-1" data-density="'+tableDensity.toLowerCase()+'"><div class="expenses-toolbar" id="expenses-toolbar"><div class="expenses-toolbar-box"><div class="split-head"><h2 id="cash-flow-heading">Cash flow timeline</h2>'+(m.closed?"":'<div class="actions">'+button("Add expense","add:expense","primary")+button("Add remittance","add:transfer")+button("Manage cards","cards","tertiary")+'</div>')+'</div>'+
  '<div class="entry-search" role="search" aria-label="Search this month’s entries"><div class="entry-search-field">'+
  '<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5"/><path d="m12 12 4 4" stroke-linecap="round"/></svg>'+
  '<input type="search" id="entry-search" aria-label="Search this month’s entries" placeholder="Search income and expenses" value="'+esc(entryQuery)+'">'+
  '<button class="tertiary" type="button" id="clear-entry-search" aria-label="Clear search" hidden>Clear</button></div>'+
  '<p id="entry-search-results" class="muted" role="status"></p></div>'+
- '<div class="timeline-controls"><nav class="entry-jump-links" aria-label="In this section"><span>In this section</span><a href="#expenses-usd">United States · USD</a><a href="#expenses-cop">Colombia · COP</a><a href="#expenses-remittances">Remittances</a></nav><label class="density-control">Density <select id="table-density">'+options(densities,tableDensity)+'</select></label></div>'+
+ '<div class="timeline-controls"><nav class="entry-jump-links" aria-label="In this section"><span>In this section</span>'+currencyJump("USD","United States")+currencyJump("COP","Colombia")+
+ '<a href="#expenses-remittances" aria-label="Remittances"><span aria-hidden="true">'+movement("remittance","",true)+'</span><span class="entry-jump-detail">Remittances</span></a></nav><label class="density-control">Density <select id="table-density">'+options(densities,tableDensity)+'</select></label></div>'+
  '</div></div>'+
  groups.map(([group,title,include])=>{
   const entries=[...visible.values()].filter(({row})=>include(row));
@@ -1412,7 +1416,7 @@ document.addEventListener("click",e=>{
   target?.scrollIntoView(entry?{block:"center",inline:"nearest"}:undefined);
   return;
  }
- const jump=e.target.closest(".entry-jump-links a");
+ const jump=e.target.closest(".entry-jump-links a, .mobile-timeline-jump");
  if(jump){
   const heading=$(jump.hash.slice(1));
   if(heading&&e.detail===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey)heading.focus({preventScroll:true});

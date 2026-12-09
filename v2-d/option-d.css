@@ -274,6 +274,9 @@
 .expenses-panel .entries-table .timeline-row[hidden],
 #entry-search-results:empty { display: none; }
 #entry-search-results { margin: var(--space-1) 0 0; font-size: var(--type-small); }
+.entry-jump-links a { gap: var(--space-1); }
+.entry-jump-links .country-flag { margin-inline-end: 0; }
+#cash-flow-timeline { scroll-margin-block-start: var(--space-2); }
 .timeline-controls { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
 .density-control { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--type-small); }
 .density-control select { min-block-size: 2.25rem; padding: .375rem .65rem; border-color: var(--line); border-radius: var(--control-radius); }
@@ -303,6 +306,9 @@
     margin-block: var(--space-1);
   }
   .timeline-controls { align-items: flex-start; }
+  .entry-jump-links .entry-jump-detail { display: none; }
+  .entry-jump-links a { min-block-size: 44px; }
+  .entry-jump-links a[href="#expenses-remittances"] { min-inline-size: 44px; justify-content: center; }
   .expenses-panel .entries-table { display: block; min-inline-size: 0; }
   .expenses-panel .entries-table thead {
     position: absolute;
