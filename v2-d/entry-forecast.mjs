@@ -1,7 +1,9 @@
 // Build the row-level forecast from the same dated movements used by the report.
 // Actual postings use their recorded order. On any given day, expected inflows
 // are counted after expected outflows because their posting order is unknown.
-export function entryForecast(period) {
+export function entryForecast(period, currency) {
+  const precision = currency === "COP" ? 0 : 2;
+  const displayBalance = value => value === null ? null : Number(value.toFixed(precision)) || 0;
   const entries = new Map();
   const balances = new Map();
   let incomplete = false;
@@ -27,11 +29,11 @@ export function entryForecast(period) {
     .sort((a, b) => a.date.localeCompare(b.date) || a.priority - b.priority);
   for (const event of dated) {
     if (event.amount === null) unreliable = true;
-    const before = balance;
+    const before = displayBalance(balance);
     if (balance !== null && event.amount !== null) {
       balance += event.outgoing ? -event.cashAmount : event.cashAmount;
     }
-    const value = unreliable ? null : balance;
+    const value = unreliable ? null : displayBalance(balance);
     const amountNeeded = value !== null && value < 0 && before > value && !event.actual ? -value : 0;
     const earlier = balances.get(event.rowId);
     const point = { value, date: event.date, amountNeeded };

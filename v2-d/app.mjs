@@ -4,12 +4,12 @@ import syncConfig from "./sync-config.mjs?preview=sync-connected";
 import { budgetCloud } from "./sync-store.mjs";
 import { budgetSync } from "./sync-controller.mjs";
 import { defaultSchoolPay, schoolEstimatePrefix } from "./school-paycheck.mjs";
-import { entryForecast } from "./entry-forecast.mjs";
+import { entryForecast } from "./entry-forecast.mjs?preview=cash-left";
 import { copProjection } from "./remittance-planner.mjs?preview=cop-funding-range";
 import { plannerMarkup, mountPlanner } from "./remittance-ui.mjs?preview=planner-dialog";
 import { getReferenceRate, trmDay, trmSource } from "./reference-rate.mjs";
 import {validatePostingChange, reviewMonth, monthCsv} from "./ledger.mjs";
-import {blank,row,id,restore,report,draftMonth,nextMonth,netEstimate,applyScenario,schedules,currencies,generated,occurrences,incomeGroups,incomeSource,incomeSources,incomePerson,markerCadence,seedSpouseForecast,backupPaycheckEstimate,refreshSchoolEstimates,usesSchoolCalendar} from "./model.mjs?preview=school-paychecks";
+import {blank,row,id,restore,report,draftMonth,nextMonth,netEstimate,applyScenario,schedules,currencies,generated,occurrences,incomeGroups,incomeSource,incomeSources,incomePerson,markerCadence,seedSpouseForecast,backupPaycheckEstimate,refreshSchoolEstimates,usesSchoolCalendar} from "./model.mjs?preview=cash-left";
 const $=id=>document.getElementById(id);
 const shortfallDemo=new URLSearchParams(location.search).get("demo")==="shortfall";
 const key="household-budget-v2-option-d";
@@ -540,7 +540,7 @@ function entries(m,allReports){
  const previousMonth=months[months.indexOf(month)-1];
  const provisional=Boolean(previousMonth&&!state.months[previousMonth].closed);
  const current=allReports[month];
- const forecasts=Object.fromEntries(currencies.map(c=>[c,entryForecast(current[c])]));
+ const forecasts=Object.fromEntries(currencies.map(c=>[c,entryForecast(current[c],c)]));
  const postedBalances=Object.fromEntries(currencies.map(c=>[c,new Map()]));
  for(const c of currencies){
   for(const day of current[c].timeline)for(const item of day.items)if(item.actual){
@@ -569,8 +569,9 @@ function entries(m,allReports){
   const usePosted=closed||primary?.actual;
   const item=usePosted?postedBalances[cc].get(r.id):forecasts[cc].balances.get(r.id);
   if(!item||item.value===null)return "—";
-  const tone=item.value<0?(usePosted?(provisional?"":"posted-negative"):"forecast-negative"):"";
-  return '<span class="'+tone+'">'+cash(item.value,cc)+'</span>';
+  const value=cc==="COP"?Number(item.value.toFixed(0))||0:item.value;
+  const tone=value<0?(usePosted?(provisional?"":"posted-negative"):"forecast-negative"):"";
+  return '<span class="'+tone+'">'+cash(value,cc)+'</span>';
  };
  const shortfall=(r,cc)=>{
   const point=forecasts[cc].balances.get(r.id);

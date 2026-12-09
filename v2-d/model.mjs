@@ -211,19 +211,20 @@ export function report(state){
    }
    dated.sort((a,b)=>a.date.localeCompare(b.date));
    const grouped=Object.groupBy(dated,l=>l.date);
+   const cashBalance=value=>value===null?null:Number(value.toFixed(2))||0;
    let balance=opening, clearedRunning=opening, low=opening, lowDate=null;
    const timeline=Object.entries(grouped).map(([date,items])=>{
     if(balance!==null){balance+=items.reduce((sum,l)=>sum+l.delta,0);if(balance<low){low=balance;lowDate=date;}}
     const movements=items.map(item=>{
      if(item.actual&&clearedRunning!==null)clearedRunning+=item.delta;
-     return {...item,clearedAfter:item.actual?clearedRunning:null};
+     return {...item,clearedAfter:item.actual?cashBalance(clearedRunning):null};
     });
-    return {date,items:movements,balance};
+    return {date,items:movements,balance:cashBalance(balance)};
    });
-   const expected=opening===null||sums.unknown?null:opening+sums.forecastChange;
-   const cleared=opening===null?null:opening+sums.actualChange;
+   const expected=opening===null||sums.unknown?null:cashBalance(opening+sums.forecastChange);
+   const cleared=opening===null?null:cashBalance(opening+sums.actualChange);
    carry[cc]=month.closed?.[cc]??expected;
-   result[cc]={...sums,opening,expected,cleared,ending:carry[cc],low,lowDate,timeline,events:rows};
+   result[cc]={...sums,opening,expected,cleared,ending:carry[cc],low:cashBalance(low),lowDate,timeline,events:rows};
   }
   results[key]=result;
  }
