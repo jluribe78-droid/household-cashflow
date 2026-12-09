@@ -514,37 +514,60 @@
     color: var(--muted);
   }
   .timeline-row[data-today] .agenda-date { color: var(--accent-dark); }
-  .expenses-panel .entries-table tbody .timeline-row[data-agenda-date] > [data-field="item"] { grid-area: 1 / 1; overflow-wrap: anywhere; }
-  .expenses-panel .entries-table tbody .timeline-row[data-agenda-date] > [data-field="amount"] { grid-area: 1 / 2; }
-  .expenses-panel .entries-table tbody .timeline-row[data-agenda-date] > [data-field="status"] { grid-area: 2 / 1; }
-  .expenses-panel .entries-table tbody .timeline-row[data-agenda-date] > [data-field="cash-left"] { grid-area: 2 / 2; }
-  .expenses-panel .entries-table tbody .timeline-row[data-agenda-date][data-agenda-start] > [data-field="amount"] {
+  .timeline-row[data-agenda-start][data-agenda-expanded] .schedule-stack .schedule-today { display: none; }
+  .expenses-panel .entries-table tbody .timeline-row[data-agenda-date] > [data-field="item"] {
+    overflow-wrap: anywhere;
+  }
+  .expenses-panel .entries-table .timeline-row[data-agenda-expanded] {
+    align-items: start;
+    grid-template-columns: minmax(0,1fr) minmax(0,1fr);
+  }
+  .timeline-row[data-agenda-expanded] > [data-field="coverage"] { grid-column: 1 / -1; }
+  .expenses-panel .entries-table tbody .timeline-row[data-agenda-date]:not([data-agenda-expanded]) {
+    grid-template-areas: "item amount" "status balance" "coverage coverage" "actions actions";
+  }
+  .timeline-row[data-agenda-date]:not([data-agenda-expanded]) > [data-field="item"] { grid-area: item; }
+  .timeline-row[data-agenda-date]:not([data-agenda-expanded]) > [data-field="amount"] { grid-area: amount; }
+  .timeline-row[data-agenda-date]:not([data-agenda-expanded]) > [data-field="status"] { grid-area: status; }
+  .timeline-row[data-agenda-date]:not([data-agenda-expanded]) > [data-field="cash-left"] { grid-area: balance; }
+  .timeline-row[data-agenda-date]:not([data-agenda-expanded]) > [data-field="coverage"] { grid-area: coverage; }
+  .timeline-row[data-agenda-date]:not([data-agenda-expanded]) > [data-field="actions"] { grid-area: actions; }
+  .expenses-panel .entries-table tbody .timeline-row[data-agenda-start]:not([data-agenda-expanded]) > [data-field="amount"] {
     align-self: start;
     padding-block-start: calc(1.5 * var(--type-small) + var(--space-1));
   }
-  .expenses-panel .entries-table tbody .timeline-row[data-agenda-date] > [data-field="actions"] {
-    grid-row: 3;
-    grid-column: 1 / -1;
+  .expenses-panel .entries-table tbody .timeline-row[data-agenda-date] > [data-field="actions"]:not([data-empty]) {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: space-between;
-    gap: 0 var(--space-1);
+    gap: 0;
     padding: 0;
     border: 0;
   }
+  .expenses-panel .entries-table tbody .timeline-row[data-agenda-expanded] > [data-field="actions"]:not([data-empty]) {
+    padding-block-start: var(--card-block-padding);
+    border-block-start: 1px solid var(--line);
+  }
   .expenses-panel .entries-table tbody .timeline-row[data-agenda-date]:not([data-agenda-expanded]) >
     :is([data-field="schedule"],[data-field="type"],[data-field="notes"],[data-field="coverage"]:not([data-coverage-attention])),
-  .timeline-row[data-agenda-date]:not([data-agenda-expanded]) .entry-row-actions,
   .timeline-row[data-agenda-date]:not([data-agenda-expanded]) :is([data-field="item"],[data-field="amount"]) > small,
-  .timeline-row[data-agenda-date] [data-field="amount"] > .mobile-field-label,
-  .timeline-row[data-agenda-date] [data-field="status"] > .mobile-field-label {
+  .timeline-row[data-agenda-date]:not([data-agenda-expanded]) :is([data-field="amount"],[data-field="status"]) > .mobile-field-label {
     display: none;
   }
   .timeline-row[data-agenda-date] .cash-left-value small { text-align: end; }
-  .timeline-row[data-agenda-date] .agenda-details { display: inline-flex; align-items: center; min-height: 44px; }
-  .timeline-row[data-agenda-date] [data-field="coverage"] { grid-row: 4; }
-  .timeline-row[data-agenda-date][data-agenda-expanded] [data-field="notes"] { grid-column: 1 / -1; }
+  .timeline-row[data-agenda-date] .agenda-details {
+    display: inline-grid;
+    place-items: center;
+    inline-size: 44px;
+    block-size: 44px;
+    margin-inline-start: auto;
+    padding: 0;
+    flex: none;
+  }
+  .timeline-row[data-agenda-date] .entry-row-actions { margin-inline-start: auto; gap: 0; }
+  .timeline-row[data-agenda-date] .entry-row-actions + .agenda-details { margin-inline-start: 0; }
+  .agenda-details[aria-expanded="true"] { background: var(--soft); }
+  .agenda-details[aria-expanded="true"] svg { transform: rotate(90deg); }
   .timeline-row[data-agenda-date] [data-action^="cover-card:"] { min-height: 44px; }
 }
 
@@ -576,15 +599,8 @@
 .app-header :is(button,a):focus-visible { outline-color: #adcfff; }
 
 @media (max-width: 640px), (max-width: 960px) and (pointer: coarse) {
-  .expenses-panel .entries-table tbody .timeline-row[data-agenda-date] > [data-field="actions"]:not([data-empty]) {
-    padding: 0;
-    border: 0;
-  }
-  .timeline-row[data-agenda-date] .agenda-details { margin-inline-start: auto; }
-  .timeline-row[data-agenda-date] .timeline-mobile-clear { order: -1; }
-  .timeline-row[data-agenda-date] .entry-row-actions { margin-inline-start: 0; }
   .timeline-row[data-agenda-date] [data-coverage-attention] .payment-plan { align-items: baseline; }
-  .timeline-row[data-agenda-date] [data-coverage-attention] .mobile-field-label { display: none; }
+  .timeline-row[data-agenda-date]:not([data-agenda-expanded]) [data-coverage-attention] .mobile-field-label { display: none; }
   .planner-main-fields > :first-child { grid-column: 1 / -1; }
   .planner-dialog-actions { justify-content: start; }
   .planner-dialog-actions > [data-use-plan] { inline-size: 100%; }

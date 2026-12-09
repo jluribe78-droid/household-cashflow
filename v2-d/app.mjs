@@ -626,8 +626,8 @@ function timelineRow(cells,group,searchTerms,isToday,agenda){
   const label=timelineColumns(group)[index][0];
   const attention=label==="Coverage"&&agenda?.coverageNeedsAttention?' data-coverage-attention':"";
   if(label==="Actions"&&agenda){
-   content='<button type="button" class="tertiary agenda-details" aria-expanded="false" aria-label="'+
-    esc("Details for "+searchTerms[0])+'">Details</button>'+content;
+   content+='<button type="button" class="tertiary agenda-details" aria-expanded="false" aria-label="'+
+    esc("Details for "+searchTerms[0])+'"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>';
   }
   return '<td role="cell" data-field="'+label.toLowerCase().replace(" ","-")+'"'+attention+
    (!content||content==="—"?' data-empty':'')+'>'+
@@ -1712,7 +1712,6 @@ document.addEventListener("click",e=>{
  if(details){
   const expanded=details.closest(".timeline-row").toggleAttribute("data-agenda-expanded");
   details.setAttribute("aria-expanded",String(expanded));
-  details.textContent=expanded?"Less":"Details";
   return;
  }
  const overviewLink=e.target.closest("[data-overview-entry]");
