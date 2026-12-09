@@ -4,7 +4,7 @@ import syncConfig from "./sync-config.mjs?preview=sync-connected";
 import { budgetCloud } from "./sync-store.mjs";
 import { budgetSync } from "./sync-controller.mjs";
 import { defaultSchoolPay, schoolEstimatePrefix } from "./school-paycheck.mjs";
-import { entryForecast } from "./entry-forecast.mjs?preview=cash-left";
+import { entryForecast } from "./entry-forecast.mjs?preview=remittance-movements";
 import { copProjection } from "./remittance-planner.mjs?preview=cop-funding-range";
 import { plannerMarkup, mountPlanner } from "./remittance-ui.mjs?preview=opening-cop";
 import { getReferenceRate, trmDay, trmSource } from "./reference-rate.mjs";
@@ -635,10 +635,10 @@ function entries(m,allReports){
   const shown=display??esc(r[field]||"—");
   return !editable(r)?shown:'<button type="button" class="inline-cell tertiary" data-inline="'+field+'" data-row="'+esc(r.id)+'" aria-label="'+esc("Edit "+label+" for "+r.name)+'">'+shown+'</button>';
  };
- const cashLeft=(rowId,cc,posted)=>{
+ const cashLeft=(rowId,cc,posted,point)=>{
   const normalize=value=>value!==null&&cc==="COP"?Number(value.toFixed(0))||0:value;
-  const actual=normalize(posted||closed?postedBalances[cc].get(rowId)?.value??null:null);
-  const value=closed?actual:normalize(forecasts[cc].balances.get(rowId)?.value??null);
+  const actual=normalize(point?point.cleared:posted||closed?postedBalances[cc].get(rowId)?.value??null:null);
+  const value=closed?actual:normalize((point??forecasts[cc].balances.get(rowId))?.value??null);
   if(value===null&&actual===null)return "—";
   const tone=value<0?(closed?(provisional?"":"posted-negative"):"forecast-negative"):"";
   const clearedDetail=actual!==null&&actual!==value?'<small>Cleared · '+cash(actual,cc)+'</small>':"";
@@ -802,10 +802,12 @@ function entries(m,allReports){
    }).join("")+(sources.length?"":'<p class="muted">No income entered this month.</p>')+'</details>';
  }).join("")+'</div></section>';
  const groups=[["usd",countryHeading("USD"),r=>r.kind!=="transfer"&&r.cc==="USD"],["cop",countryHeading("COP"),r=>r.kind!=="transfer"&&r.cc==="COP"],["remittances",'<span class="entry-heading-icon" aria-hidden="true">'+movement("remittance","Remittances",true)+'</span> Remittances · USD to COP',r=>r.kind==="transfer"]];
- const firstMovement=record=>record.movements.USD?.find(item=>!item.fee)??record.movements.COP?.[0]??record.movements.USD?.[0];
- const byDate=(a,b)=>{
-  const first=firstMovement(a), second=firstMovement(b);
-  return (first.date||"9999").localeCompare(second.date||"9999")||first.priority-second.priority;
+ const firstMovement=(record,cc)=>record.movements[cc]?.[0]??
+  record.movements.USD?.find(item=>!item.fee)??record.movements.COP?.[0]??record.movements.USD?.[0];
+ const byDate=(a,b,cc)=>{
+  const first=firstMovement(a,cc), second=firstMovement(b,cc);
+  return (first.date||"9999").localeCompare(second.date||"9999")||first.priority-second.priority||
+   (forecasts[cc]?first.order-second.order:0);
  };
  const monthEnd=month+"-"+new Date(+month.slice(0,4),+month.slice(5),0).getDate();
  const projection=copProjection(allReports[month].COP,{start:month+"-01",end:monthEnd});
@@ -817,6 +819,22 @@ function entries(m,allReports){
   button("Use expense subtotal","subtotal-transfer")+'</div>':"";
 
 
+ const renderTransferMovement=(r,event,cc)=>{
+  const kind=event.fee?"Transfer fee":cc==="USD"?"USD sent":"COP received";
+  const label=event.actual?kind:cc==="USD"?(event.fee?"Expected transfer fee":"Expected USD sent"):"Expected COP receipt";
+  const date=event.date;
+  const schedule=date?'<div class="schedule-cell schedule-readonly"><span class="schedule-date"><time datetime="'+esc(date)+'">'+
+   esc(paydayLabel(date))+'</time>'+todayLabel(date)+'</span></div>':'Date not set';
+  const point=forecasts[cc].movementBalances.get(event);
+  return timelineRow([
+   '<strong>'+esc(r.name)+'</strong><small>'+label+'</small>',
+   movement(event.fee?"expense":"remittance",label,true),schedule,
+   tone(cash(event.amount,cc),event.fee?"expense":"remittance"),
+   status(event.actual?event.amount:null,event.actual?date:"",date,event.amount),
+   cashLeft(r.id,cc,event.actual,point),"—","—",
+   '<a href="#expenses-remittances">View remittances</a>'
+  ],cc.toLowerCase(),[r.name,label,"remittance",cc],date===today);
+ };
  const skippedTransfer=r=>timelineRow([
   "<strong>"+esc(r.name)+"</strong>",
   movement("remittance","Remittance from USD to COP",true),
@@ -853,7 +871,10 @@ function entries(m,allReports){
    const payment=movements.find(item=>item.type==="card-payment");
    return payment&&records.has(id.slice(0,-5))?[{movements:{[cc]:[payment]},markup:renderCardPayment(id,payment,cc)}]:[];
   }):[];
-  const rows=[...entries,...paymentRows].sort(byDate).map(record=>record.markup??renderRow(record)).join("")+
+  const transferRows=forecasts[cc]?[...visible.values()].flatMap(({row,movements})=>
+   row.kind==="transfer"?(movements[cc]??[]).filter(event=>!event.fee||event.amount>0).map(event=>
+    ({movements:{[cc]:[event]},markup:renderTransferMovement(row,event,cc)})):[]):[];
+  const rows=[...entries,...paymentRows,...transferRows].sort((a,b)=>byDate(a,b,cc)).map(record=>record.markup??renderRow(record)).join("")+
    (group==="remittances"?m.rows.filter(r=>r.skipped).map(skippedTransfer).join(""):"");
   const tableLabel={usd:"United States cash flow timeline",cop:"Colombia cash flow timeline",remittances:"Remittances table"}[group];
   return '<div class="entry-group" data-entry-group="'+group+'"><h3 id="expenses-'+group+'" tabindex="-1">'+title+'</h3>'+
@@ -1555,7 +1576,7 @@ document.addEventListener("click",e=>{
   target?.scrollIntoView(entry?{block:"center",inline:"nearest"}:undefined);
   return;
  }
- const jump=e.target.closest(".entry-jump-links a, .mobile-timeline-jump");
+ const jump=e.target.closest(".entry-jump-links a, .mobile-timeline-jump, .timeline-row a[href=\"#expenses-remittances\"]");
  if(jump){
   const heading=$(jump.hash.slice(1));
   if(heading&&e.detail===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey)heading.focus({preventScroll:true});

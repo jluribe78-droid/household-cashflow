@@ -6,8 +6,9 @@ export function entryForecast(period, currency) {
   const displayBalance = value => value === null ? null : Number(value.toFixed(precision)) || 0;
   const entries = new Map();
   const balances = new Map();
+  const movementBalances = new Map();
   let incomplete = false;
-  const events = period.events.flatMap(event => {
+  const events = period.events.flatMap((event, order) => {
     const actual = event.mode === "actual";
     if (!actual && !event.stays) return [];
     const date = actual ? event.posted || event.due : event.due;
@@ -16,7 +17,7 @@ export function entryForecast(period, currency) {
     const outgoing = ["expense", "out", "card-payment"].includes(event.type);
     const priority = actual ? 0 : outgoing ? 1 : 2;
     if ((!date || amount === null) && !event.fee) incomplete = true;
-    return [{ ...event, date, amount, cashAmount, priority, outgoing, actual }];
+    return [{ ...event, date, amount, cashAmount, priority, outgoing, actual, order }];
   });
   for (const event of events) {
     if (!entries.has(event.rowId)) entries.set(event.rowId, []);
@@ -24,6 +25,7 @@ export function entryForecast(period, currency) {
   }
 
   let balance = period.opening;
+  let cleared = period.opening;
   let unreliable = false;
   const dated = events.filter(event => event.date)
     .sort((a, b) => a.date.localeCompare(b.date) || a.priority - b.priority);
@@ -31,14 +33,17 @@ export function entryForecast(period, currency) {
     if (event.amount === null) unreliable = true;
     const before = displayBalance(balance);
     if (balance !== null && event.amount !== null) {
-      balance += event.outgoing ? -event.cashAmount : event.cashAmount;
+      const delta = event.outgoing ? -event.cashAmount : event.cashAmount;
+      balance += delta;
+      if (event.actual) cleared += delta;
     }
     const value = unreliable ? null : displayBalance(balance);
     const amountNeeded = value !== null && value < 0 && before > value && !event.actual ? -value : 0;
+    movementBalances.set(event, { value, cleared: event.actual ? displayBalance(cleared) : null });
     const earlier = balances.get(event.rowId);
     const point = { value, date: event.date, amountNeeded };
     if (earlier?.date === event.date && earlier.amountNeeded > amountNeeded) point.amountNeeded = earlier.amountNeeded;
     balances.set(event.rowId, point);
   }
-  return { entries, balances, incomplete };
+  return { entries, balances, movementBalances, incomplete };
 }
