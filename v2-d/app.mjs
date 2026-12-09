@@ -911,6 +911,14 @@ function removal(r){
   }
  };
 }
+function keepCreditCoverageOnPosting(previous,posted){
+ const card=posted.cardPlan;
+ if(posted.kind!=="expense"||!card||card.due||previous.actual!==null||posted.actual===null)return;
+ const plannedCharge=previous.cardPlan?.charge??card.charge;
+ const coversEntireExpense=previous.plan!==null&&plannedCharge>=previous.plan;
+ posted.cardPlan={...card,appliesToPosted:true,
+  charge:coversEntireExpense&&posted.actual>0?posted.actual:card.charge};
+}
 function clearEntry(r,side){
  const m=state.months[month];
  const isCOP=side==="COP", isSend=side==="USD";
@@ -921,7 +929,9 @@ function clearEntry(r,side){
  const plan=isCOP?r.received:r.plan;
  const postedAmount=isCOP?r.receivedActual:r.actual;
  form(isCOP?"Confirm COP received":isSend?"Confirm USD sent":"Mark as cleared",
-  '<p><strong>'+esc(r.name)+'</strong> · Planned '+cash(plan,cc)+'</p><p class="muted">Use the amount and date shown by your bank or transfer provider.</p><div class="fields">'+
+  '<p><strong>'+esc(r.name)+'</strong> · Planned '+cash(plan,cc)+'</p>'+
+  (r.kind==="expense"&&r.cardPlan?'<p>Payment method · '+esc(r.cardPlan.name)+'</p>':"")+
+  '<p class="muted">Use the amount and date shown by your bank or transfer provider.</p><div class="fields">'+
   number(isCOP?"COP deposited":isSend?"USD sent, excluding fee":"Posted amount · "+cc,"amount",postedAmount??plan,'min="0" required')+
   input(isCOP?"Date received":"Posted date","posted",draft,"date",'max="'+today+'" required')+
   (isSend?number("USD fee","fee",r.feeActual??r.fee??0,'min="0" required'):"")+
@@ -929,8 +939,10 @@ function clearEntry(r,side){
    const posted=d.get("posted"), amount=n(d,"amount");
    const change=isCOP?{receivedActual:amount,arrivalActual:posted}:
     {actual:amount,actualDate:posted,...(isSend?{feeActual:n(d,"fee")}:{})};
-   validatePostingChange(state.months,r,{...r,...change},today);
-   Object.assign(r,change);
+   const next={...r,...change};
+   keepCreditCoverageOnPosting(r,next);
+   validatePostingChange(state.months,r,next,today);
+   Object.assign(r,next);
   },isCOP?"Confirm receipt":isSend?"Confirm sent":"Confirm cleared");
 }
 const inlineAmounts=["plan","actual","received","receivedActual","fee","feeActual"];
@@ -1129,6 +1141,7 @@ function entry(old={},kind=old.kind,quotedDraft=false,focusPayment=false){
  for(const k of ["due","actualDate","arrival","arrivalActual"])edited[k]=d.get(k)||"";
  if(edited.due&&edited.due.slice(0,7)!==month)throw Error("Use a planned date in the selected month. Actual and arrival dates can fall in another month.");
  if(quotedDraft&&edited.arrival<edited.due)throw Error("Use an expected arrival on or after the expected send date.");
+ keepCreditCoverageOnPosting(r,edited);
  validatePostingChange(state.months,old.id?r:null,edited,localDay());
  const propagate=!old.id||d.get("scope")==="This and future occurrences"||frequency!==(recurring?.frequency??"One time");
  if(old.id&&d.get("scope")==="This occurrence"&&frequency!==(recurring?.frequency??"One time")&&recurring)throw Error("To change the schedule, select This and future occurrences.");
