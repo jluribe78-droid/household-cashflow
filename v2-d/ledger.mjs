@@ -67,6 +67,7 @@ function allMovements(state) {
 
 export function reviewMonth(state, month) {
   return allMovements(state).filter(leg => {
+    if (leg.row.excludedFromForecast) return false;
     if (leg.type === "Transfer fee" && leg.plan === 0 && !present(leg.actual)) return false;
     const dueMonth = monthOf(leg.due) || leg.sourceMonth;
     const inFlight = leg.type === "COP received" && present(leg.row.actual) &&

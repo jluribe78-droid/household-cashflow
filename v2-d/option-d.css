@@ -214,6 +214,9 @@
   font-size: var(--type-small);
   font-weight: 600;
 }
+.transfer-item,
+.remittance-optional { padding-inline: var(--inline-edit-pad, .45rem); }
+.remittance-optional .tertiary { padding-inline: 0; }
 .cash-left-value { display: inline-grid; }
 .cash-left-value small { color: var(--muted); white-space: normal; }
 
@@ -416,6 +419,7 @@
   .timeline-row [data-field="schedule"] :is(.schedule-cell, .schedule-stack > .payment-method) {
     padding-inline-start: 0;
   }
+  .timeline-row :is(.transfer-item, .remittance-optional) { padding-inline: 0; }
   .timeline-row [data-field="amount"] .inline-cell { padding-inline-end: 0; }
   .expenses-panel .entries-table .timeline-row :is(.icon-edit,.quick-clear) { min-height: 44px; }
   .timeline-row .icon-edit {
