@@ -282,18 +282,19 @@
   .expenses-panel .entries-table thead button { visibility: hidden; }
   .expenses-panel .entries-table :is(tbody,tfoot) { display: block; }
   .expenses-panel .entries-table .timeline-row {
+    --card-block-padding: var(--space-3);
     display: grid;
     grid-template-columns: minmax(0,1fr) minmax(0,1fr);
     align-items: start;
     gap: var(--space-2) var(--space-3);
-    padding: var(--space-3);
+    padding: var(--card-block-padding) var(--space-3);
     border: 1px solid var(--line);
     border-radius: var(--control-radius);
     margin-block-end: var(--space-2);
   }
-  .expenses-panel[data-density="standard"] .entries-table .timeline-row { padding-block: var(--space-2); }
+  .expenses-panel[data-density="standard"] .entries-table .timeline-row { --card-block-padding: var(--space-2); }
   .expenses-panel[data-density="compact"] .entries-table .timeline-row {
-    padding-block: var(--space-1);
+    --card-block-padding: var(--space-1);
     row-gap: var(--space-1);
   }
   .expenses-panel .entries-table tbody .timeline-row > td[data-field] {
@@ -327,7 +328,7 @@
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-1);
-    padding-block-start: var(--space-1);
+    padding-block-start: var(--card-block-padding);
     border-block-start: 1px solid var(--line);
   }
   .timeline-row .timeline-mobile-clear {
