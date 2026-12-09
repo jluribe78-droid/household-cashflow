@@ -1,0 +1,58 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { report, blank, row } from "../v2-d/model.mjs";
+import { entryForecast } from "../v2-d/entry-forecast.mjs";
+
+const month="2026-12", next="2027-01";
+const day=n=>month+"-"+String(n).padStart(2,"0");
+const make=(name,kind,amount,n,extra={})=>({...row(month,{name,kind,amount,day:n}),id:name,...extra});
+test("Cash Left follows cash, credit, fees, and arrivals in date order", () => {
+  const state=blank();
+  state.initial={USD:1000,COP:100000};
+  const posted=make("posted","expense",210,1,{actual:200,actualDate:day(2)});
+  const income=make("income","income",300,5);
+  const bill=make("bill","expense",900,5);
+  const transfer=make("transfer","transfer",100,7,{fee:5,received:400000,arrival:next+"-02"});
+  const card=make("card","expense",50,8,{cardPlan:{name:"Card",charge:50,due:day(10),posted:""}});
+  state.months[month]={rows:[income,bill,posted,transfer,card],closed:null};
+  state.months[next]={rows:[],closed:null};
+  let reports=report(state);
+  const forecast=(m,c)=>entryForecast(reports[m][c],c);
+  let balances=forecast(month,"USD").balances;
+  assert.equal(balances.get("posted").value,800);
+  assert.equal(balances.get("bill").value,-100);
+  assert.equal(balances.get("bill").amountNeeded,100);
+  assert.equal(balances.get("income").value,200);
+  assert.equal(balances.get("transfer").value,95);
+  const december=forecast(month,"USD");
+  const [principal,fee]=december.entries.get("transfer");
+  assert.equal(december.movementBalances.get(principal).value,100);
+  assert.equal(december.movementBalances.get(fee).value,95);
+  assert.equal(balances.get("card").value,95);
+  assert.equal(balances.get("card:card").value,45);
+  assert.equal(reports[next].USD.opening,45);
+  assert.equal(reports[month].COP.ending,100000);
+  assert.equal(forecast(next,"COP").balances.get("transfer").value,500000);
+  assert.equal(reports[month].USD.plannedExpense,1165);
+});
+
+test("Cash Left handles exact zero and an unknown amount or opening balance", () => {
+  const state=blank();
+  state.initial={USD:.3,COP:0};
+  state.months[month]={rows:[],closed:null};
+  state.months[next]={rows:[],closed:null};
+
+  state.months[month].rows=[make("a","expense",.1,2),make("b","expense",.2,3)];
+  let reports=report(state);
+  const forecast=()=>entryForecast(reports[month].USD,"USD");
+  assert.equal(forecast().balances.get("b").value,0);
+  assert.equal(forecast().balances.get("b").amountNeeded,0);
+  assert.equal(reports[next].USD.opening,0);
+  state.months[month].rows[0].plan=null;
+  reports=report(state);
+  assert.equal(forecast().balances.get("b").value,null);
+  assert.equal(reports[next].USD.opening,null);
+  state.initial.USD=null;
+  reports=report(state);
+  assert.equal(forecast().balances.get("a").value,null);
+});

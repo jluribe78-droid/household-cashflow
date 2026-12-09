@@ -42,7 +42,7 @@ export function row(key, old={}){
   note:old.kind==="transfer"&&old.received!==null?"Imported COP amount is a source-rate estimate.":""};
 }
 export const cardPlan = r => r.kind === "expense" ? r.cardPlan : null;
-const validCardPlan = p => p == null || (typeof p.name === "string" && p.name.trim() && (p.appliesToPosted === undefined || typeof p.appliesToPosted === "boolean") && Number.isFinite(p.charge) && p.charge > 0 && (p.due === "" || dateOk(p.due)) && (p.posted === "" || (p.due && dateOk(p.posted))));
+const validCardPlan = p => p == null || (typeof p.name === "string" && p.name.trim() && (p.fullExpense === undefined || typeof p.fullExpense === "boolean") && (p.appliesToPosted === undefined || typeof p.appliesToPosted === "boolean") && Number.isFinite(p.charge) && p.charge > 0 && (p.due === "" || dateOk(p.due)) && (p.posted === "" || (p.due && dateOk(p.posted))));
 export const canSkipRemittance=r=>r?.kind==="transfer"&&r.actual===null&&r.receivedActual===null&&r.feeActual===null&&
  !r.actualDate&&!r.arrivalActual;
 const validPostingTrm=p=>p===undefined||(p&&dateOk(p.date)&&Number.isFinite(p.rate)&&p.rate>0);

@@ -9,7 +9,7 @@ import { copProjection } from "./remittance-planner.mjs?preview=cop-funding-rang
 import { plannerMarkup, mountPlanner } from "./remittance-ui.mjs?preview=opening-cop";
 import { getReferenceRate, trmDay, trmSource } from "./reference-rate.mjs";
 import {validatePostingChange, reviewMonth, monthCsv} from "./ledger.mjs?preview=skip-remittance";
-import {blank,row,id,restore,report,canSkipRemittance,draftMonth,nextMonth,netEstimate,applyScenario,schedules,currencies,generated,occurrences,incomeGroups,incomeSource,incomeSources,incomePerson,markerCadence,seedSpouseForecast,backupPaycheckEstimate,refreshSchoolEstimates,usesSchoolCalendar} from "./model.mjs?preview=country-coverage";
+import {blank,row,id,restore,report,canSkipRemittance,draftMonth,nextMonth,netEstimate,applyScenario,schedules,currencies,generated,occurrences,incomeGroups,incomeSource,incomeSources,incomePerson,markerCadence,seedSpouseForecast,backupPaycheckEstimate,refreshSchoolEstimates,usesSchoolCalendar} from "./model.mjs?preview=row-cash-coverage";
 const $=id=>document.getElementById(id);
 const shortfallDemo=new URLSearchParams(location.search).get("demo")==="shortfall";
 const key="household-budget-v2-option-d";
@@ -666,7 +666,7 @@ function entries(m,allReports){
    const card=r.cardPlan;
    const charge=Math.min(card.charge,outgoing?.amount??card.charge);
    const remainder=Math.max(0,(outgoing?.amount??charge)-charge);
-   const detail=posted&&!card.due&&!card.appliesToPosted?"Planned card":cash(charge,cc)+" on card"+(remainder?" · "+cash(remainder,cc)+" from cash":"");
+   const detail=posted&&!card.due&&!card.appliesToPosted?"Planned card":cash(charge,cc)+" on credit · "+cash(remainder,cc)+" from cash";
    return '<div class="payment-plan">'+warning+'<strong>'+esc(card.name)+'</strong><small>'+detail+'</small>'+
     (card.due?'<small>'+(card.posted?"Paid ":"Pay ")+paydayLabel(card.posted||card.due)+'</small>':"")+edit+'</div>';
   }
@@ -933,13 +933,16 @@ function removal(r){
   }
  };
 }
-function keepCreditCoverageOnPosting(previous,posted){
- const card=posted.cardPlan;
- if(posted.kind!=="expense"||!card||card.due||previous.actual!==null||posted.actual===null)return;
- const plannedCharge=previous.cardPlan?.charge??card.charge;
- const coversEntireExpense=previous.plan!==null&&plannedCharge>=previous.plan;
- posted.cardPlan={...card,appliesToPosted:true,
-  charge:coversEntireExpense&&posted.actual>0?posted.actual:card.charge};
+function updateExpenseCredit(previous,next){
+ const card=next.cardPlan;
+ if(next.kind!=="expense"||!card||card.due)return;
+ const oldAmount=previous.actual??previous.plan;
+ const amount=next.actual??next.plan;
+ if(amount===oldAmount&&next.actual===previous.actual)return;
+ const full=card.fullExpense??(oldAmount>0&&(previous.cardPlan?.charge??card.charge)>=oldAmount);
+ const appliesToPosted=next.actual!==null&&previous.actual===null?true:card.appliesToPosted;
+ next.cardPlan={...card,fullExpense:full,appliesToPosted,
+  charge:amount>0?(full?amount:Math.min(card.charge,amount)):card.charge};
 }
 function clearEntry(r,side){
  const m=state.months[month];
@@ -962,7 +965,7 @@ function clearEntry(r,side){
    const change=isCOP?{receivedActual:amount,arrivalActual:posted}:
     {actual:amount,actualDate:posted,...(isSend?{feeActual:n(d,"fee")}:{})};
    const next={...r,...change};
-   keepCreditCoverageOnPosting(r,next);
+   updateExpenseCredit(r,next);
    validatePostingChange(state.months,r,next,today);
    Object.assign(r,next);
   },isCOP?"Confirm receipt":isSend?"Confirm sent":"Confirm cleared");
@@ -1019,6 +1022,7 @@ function editCell(button){
   }
   const value=fieldInput.type==="number"?(fieldInput.value===""?null:fieldInput.valueAsNumber):fieldInput.value.trim();
   const next={...r,[field]:value};
+  updateExpenseCredit(r,next);
   let error="";
   if(!next.name)error="Enter an entry name.";
   else if(next.due&&next.due.slice(0,7)!==month)error="Use an expected date in the selected month.";
@@ -1034,6 +1038,7 @@ function editCell(button){
   }else {
    if(field==="plan"&&value!==r.plan&&estimatedPaycheck(r))r.note="";
    r[field]=value;
+   if(next.cardPlan!==r.cardPlan)r.cardPlan=next.cardPlan;
   }
   if(field==="due"&&schoolEstimated(r))refreshSchoolEstimates(state);
   update();
@@ -1145,11 +1150,11 @@ function entry(old={},kind=old.kind,quotedDraft=false,focusPayment=false){
   if(edited.cc===r.cc&&existing)cards.push(existing.name);
   if(card!=="Cash"&&!cards.includes(card))throw Error("Choose a payment option for the expense currency.");
   if(card==="Cash")edited.cardPlan=null;
-  else if(card!==existing?.name||edited.plan!==r.plan||edited.actual!==r.actual){
+  else if(card!==existing?.name||existing?.due&&(edited.plan!==r.plan||edited.actual!==r.actual)){
    if(!(amount>0))throw Error("Enter a positive expense amount to use a card.");
    edited.cardPlan=existing?
     {...existing,name:card,charge:Math.min(existing.charge,amount)}:
-    {name:card,charge:amount,due:"",posted:""};
+    {name:card,charge:amount,due:"",posted:"",fullExpense:true};
    if(edited.actual!==null&&card!==existing?.name&&!edited.cardPlan.due)edited.cardPlan.appliesToPosted=true;
   }
  }
@@ -1163,7 +1168,7 @@ function entry(old={},kind=old.kind,quotedDraft=false,focusPayment=false){
  for(const k of ["due","actualDate","arrival","arrivalActual"])edited[k]=d.get(k)||"";
  if(edited.due&&edited.due.slice(0,7)!==month)throw Error("Use a planned date in the selected month. Actual and arrival dates can fall in another month.");
  if(quotedDraft&&edited.arrival<edited.due)throw Error("Use an expected arrival on or after the expected send date.");
- keepCreditCoverageOnPosting(r,edited);
+ updateExpenseCredit(r,edited);
  validatePostingChange(state.months,old.id?r:null,edited,localDay());
  const propagate=!old.id||d.get("scope")==="This and future occurrences"||frequency!==(recurring?.frequency??"One time");
  if(old.id&&d.get("scope")==="This occurrence"&&frequency!==(recurring?.frequency??"One time")&&recurring)throw Error("To change the schedule, select This and future occurrences.");
