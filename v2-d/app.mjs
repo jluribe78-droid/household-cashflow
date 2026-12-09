@@ -643,7 +643,7 @@ function entries(m,allReports){
   const tone=value<0?(closed?(provisional?"":"posted-negative"):"forecast-negative"):"";
   const clearedDetail=actual!==null&&actual!==value?'<small>Cleared · '+cash(actual,cc)+'</small>':"";
   return '<span class="cash-left-value"><span class="'+tone+'">'+cash(value,cc)+'</span>'+
-   (!closed?'<small>'+(value===null?"Projection unavailable":"Projected")+'</small>'+clearedDetail:"")+'</span>';
+   (!closed?'<small>'+(value===null?"Projection unavailable":value<0?"Projected shortfall":"Projected")+'</small>'+clearedDetail:"")+'</span>';
  };
  const after=(r,cc)=>{
   const movements=visible.get(r.id)?.movements[cc]??[];
@@ -651,23 +651,23 @@ function entries(m,allReports){
   return cashLeft(r.id,cc,primary?.actual);
  };
  const shortfall=(r,cc)=>{
-  const point=forecasts[cc].balances.get(r.id);
-  return !closed&&point?.amountNeeded>0?'<span class="funding-needed"><span aria-hidden="true">!</span> '+'Short '+cash(point.amountNeeded,cc).replace(' '+cc,'')+'</span>':"";
+  const value=forecasts[cc].balances.get(r.id)?.value;
+  return !closed&&value<0?'<span class="funding-needed"><span aria-hidden="true">!</span> Short '+
+   cash(-value,cc).replace(" "+cc,"")+'</span>':"";
  };
  const paymentPlan=(r,cc,outgoing)=>{
   const posted=outgoing?.actual;
   const value=forecasts[cc].balances.get(r.id)?.value;
   const warning=posted?"":shortfall(r,cc);
-  const actionLabel=r.cardPlan?"Change card":!posted&&value<0?"Use card":"Edit payment";
+  const actionLabel=r.cardPlan?"Change card":!posted&&value<0&&outgoing?.amount>0?"Use card":"Edit payment";
   const edit=editable(r)&&canCorrectCoverage(r)?
    button(actionLabel,"cover-card:"+r.id,"tertiary"):"";
   if(r.cardPlan){
    const card=r.cardPlan;
    const charge=Math.min(card.charge,outgoing?.amount??card.charge);
    const remainder=Math.max(0,(outgoing?.amount??charge)-charge);
-   const shortage=!posted&&!closed&&value<0?'<span class="funding-needed">Short '+cash(-value,cc).replace(' '+cc,'')+'</span>':"";
    const detail=posted&&!card.due&&!card.appliesToPosted?"Planned card":cash(charge,cc)+" on card"+(remainder?" · "+cash(remainder,cc)+" from cash":"");
-   return '<div class="payment-plan">'+shortage+'<strong>'+esc(card.name)+'</strong><small>'+detail+'</small>'+
+   return '<div class="payment-plan">'+warning+'<strong>'+esc(card.name)+'</strong><small>'+detail+'</small>'+
     (card.due?'<small>'+(card.posted?"Paid ":"Pay ")+paydayLabel(card.posted||card.due)+'</small>':"")+edit+'</div>';
   }
   const coverage=posted||closed?"Cash":value==null?"Cash coverage unknown":value>=0?"Cash covers":"Cash short";
@@ -726,7 +726,7 @@ function entries(m,allReports){
    (incoming?'<small>COP</small>'+status(incoming.actual?incoming.amount:null,r.arrivalActual)+desktopClear(incomingClear):""):"";
   const mobileClear=outgoingClear||incomingClear?
    '<div class="timeline-mobile-clear">'+outgoingClear+incomingClear+'</div>':"";
-  const warning=shortfall(r,cc);
+  const warning=tx&&outgoing&&!outgoing.actual?shortfall(r,cc):"";
   return timelineRow([
    "<strong>"+inline(r,"name","name")+"</strong>"+(tx?warning:"")+
    (income?'<small>'+inline(r,"incomeOwner","household member",esc(incomePerson(r)||"Unassigned"))+' · '+esc(streamName(incomeSource(r)))+'</small>':"")+(schoolEstimated(r)&&r.actual===null?'<small>School estimate</small>':"")+
