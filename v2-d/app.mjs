@@ -60,6 +60,7 @@ const localDay=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth
 const entryAnchor=()=>["#expenses-usd","#expenses-cop","#expenses-remittances"].includes(location.hash)?location.hash.slice(1):"";
 let referenceRate=null, referenceRequest=null, referenceChecked=0, referenceDay="";
 const remittancePlans=new Map();
+let searchedMonth, entryQuery="";
 let state=blank(),tab=entryAnchor()?"Entries":"Overview",month,selected=[];
 const toolbarObserver=new ResizeObserver(([entry])=>{
  const toolbar=entry?.target;
@@ -288,6 +289,10 @@ function refreshReferenceRate(){
 let renderedDay="";
 function render(){
  renderedDay=localDay();
+ if(searchedMonth!==month){
+  searchedMonth=month;
+  entryQuery="";
+ }
  closeEntryHelp();
  toolbarObserver.disconnect();
  const all=keys(), latest=all.at(-1);
@@ -325,6 +330,7 @@ function render(){
  if(toolbar){
   toolbar.parentElement.style.setProperty("--expenses-toolbar-height",toolbar.offsetHeight+"px");
   toolbarObserver.observe(toolbar);
+  mountEntrySearch(toolbar);
  }
 }
 const collapsedIncome=new Set();
@@ -434,8 +440,40 @@ const entryColumns=[
  ["Actions","Edit the entry or open the confirmation to remove it."]
 ];
 const timelineColumns=group=>entryColumns.filter(([label])=>group!=="remittances"||label!=="Coverage");
-function timelineRow(cells,group){
- return '<tr class="timeline-row" role="row">'+cells.map((content,index)=>{
+const normalizeSearch=value=>value.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase();
+function mountEntrySearch(toolbar){
+ const input=$("entry-search");
+ const clear=$("clear-entry-search");
+ const feedback=$("entry-search-results");
+ const rows=[...toolbar.parentElement.querySelectorAll("[data-search-text]")];
+ const searchable=rows.map(row=>[row,normalizeSearch(row.dataset.searchText)]);
+ const filter=()=>{
+  entryQuery=input.value;
+  const terms=normalizeSearch(entryQuery).trim().split(/\s+/).filter(Boolean);
+  let matches=0;
+  for(const [row,text] of searchable){
+   row.hidden=!terms.every(term=>text.includes(term));
+   if(!row.hidden)matches++;
+  }
+  clear.hidden=!input.value;
+  feedback.textContent=terms.length?
+   (matches?matches+" of "+rows.length+" entries shown.":"No matching entries. Try another search.")+
+   " Balances and totals are for the full month.":"";
+ };
+ const reset=()=>{
+  input.value="";
+  filter();
+  input.focus();
+ };
+ input.addEventListener("input",filter);
+ input.addEventListener("keydown",event=>{
+  if(event.key==="Escape"&&input.value){event.preventDefault();reset();}
+ });
+ clear.addEventListener("click",reset);
+ filter();
+}
+function timelineRow(cells,group,searchTerms){
+ return '<tr class="timeline-row" role="row" data-search-text="'+esc(searchTerms.filter(Boolean).join(" "))+'">'+cells.map((content,index)=>{
   const label=timelineColumns(group)[index][0];
   return '<td role="cell" data-field="'+label.toLowerCase().replace(" ","-")+'"'+
    (!content||content==="—"?' data-empty':'')+'>'+
@@ -622,7 +660,8 @@ function entries(m,allReports){
    ...(!tx?[income?"—":paymentPlan(r,cc,outgoing)]:[]),
    noteCell(r),
    editable(r)?mobileClear+'<div class="entry-row-actions">'+editIcon(r)+removeIcon(r)+'</div>':""
-  ],tx?"remittances":cc.toLowerCase());
+  ],tx?"remittances":cc.toLowerCase(),[r.name,r.category,r.provider,cc,tx?"remittance":r.kind,
+   income?incomePerson(r):"",income?streamName(incomeSource(r)):""]);
  };
  const headers=group=>timelineColumns(group).map(([label,description])=>'<span class="entry-column-heading">'+label+
   entryHelp(label,label==="Cash left"&&closed?"This month is closed. Cash left shows the balance after each posted payment.":description)+'</span>');
@@ -704,9 +743,14 @@ function entries(m,allReports){
    '<span class="'+(balance<0?"forecast-negative":"")+'">'+cash(balance,cc)+'</span>',
    '<div class="payment-plan">'+(payment.actual?"Paid from cash":shortfall({id},cc)||"From cash")+
    (!closed&&!payment.actual?button("Record","record-card:"+source.row.id,"tertiary"):"")+'</div>',"—",""
-  ],cc.toLowerCase());
+  ],cc.toLowerCase(),[source.row.cardPlan.name,"card payment",source.row.name,cc]);
  };
  return '<a href="#expenses-usd" class="mobile-timeline-jump">Jump to cash flow</a><div class="movement-legend" role="group" aria-label="Entry type legend"><span class="movement-legend-title">Legend</span>'+movement("income","Income",false,"in")+movement("expense","Expense",false,"out")+movement("remittance","Remittance",false,"between currencies")+'</div><div class="entries-layout">'+income+'<section class="expenses-panel" data-density="'+tableDensity.toLowerCase()+'"><div class="expenses-toolbar" id="expenses-toolbar"><div class="expenses-toolbar-box"><div class="split-head"><h2>Cash flow timeline</h2>'+(m.closed?"":'<div class="actions">'+button("Add expense","add:expense","primary")+button("Add remittance","add:transfer")+button("Manage cards","cards","tertiary")+'</div>')+'</div>'+
+ '<div class="entry-search" role="search" aria-label="Search this month’s entries"><div class="entry-search-field">'+
+ '<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5"/><path d="m12 12 4 4" stroke-linecap="round"/></svg>'+
+ '<input type="search" id="entry-search" aria-label="Search this month’s entries" placeholder="Search income and expenses" value="'+esc(entryQuery)+'">'+
+ '<button class="tertiary" type="button" id="clear-entry-search" aria-label="Clear search" hidden>Clear</button></div>'+
+ '<p id="entry-search-results" class="muted" role="status"></p></div>'+
  '<div class="timeline-controls"><nav class="entry-jump-links" aria-label="In this section"><span>In this section</span><a href="#expenses-usd">United States · USD</a><a href="#expenses-cop">Colombia · COP</a><a href="#expenses-remittances">Remittances</a></nav><label class="density-control">Density <select id="table-density">'+options(densities,tableDensity)+'</select></label></div>'+
  '</div></div>'+
  groups.map(([group,title,include])=>{
