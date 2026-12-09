@@ -255,16 +255,13 @@ function showReferenceRate(){
  if(!output)return;
  const day=trmDay();
  const copReference=$("cop-expense-reference");
- if(copReference){
-  const estimates=document.querySelectorAll("[data-cop-estimate]");
-  copReference.textContent=referenceRate?"USD estimates at the reference rate. Provider fees are separate.":referenceRequest?"Loading USD estimates…":"USD estimates unavailable.";
-  for(const estimate of estimates){
-   estimate.hidden=!referenceRate;
-   if(!referenceRate)continue;
-   estimate.firstElementChild.textContent="≈ "+cash(Number(estimate.dataset.copEstimate)/referenceRate.rate,"USD");
-   const rateText=new Intl.NumberFormat("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}).format(referenceRate.rate);
-   estimate.querySelector(".entry-help").dataset.entryHelp="COP amount ÷ "+rateText+" COP/USD (TRM · "+paydayLabel(referenceRate.from)+"). Excludes fees.";
-  }
+ if(copReference)copReference.textContent=referenceRate?"USD estimates at the reference rate. Provider fees are separate.":referenceRequest?"Loading USD estimates…":"USD estimates unavailable.";
+ for(const estimate of document.querySelectorAll("[data-cop-estimate]")){
+  estimate.hidden=!referenceRate;
+  if(!referenceRate)continue;
+  estimate.firstElementChild.textContent="≈ "+cash(Number(estimate.dataset.copEstimate)/referenceRate.rate,"USD");
+  const rateText=new Intl.NumberFormat("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}).format(referenceRate.rate);
+  estimate.querySelector(".entry-help").dataset.entryHelp="COP amount ÷ "+rateText+" COP/USD (TRM · "+paydayLabel(referenceRate.from)+"). Excludes fees.";
  }
  if(!referenceRate){
   output.textContent=referenceRequest?"Loading rate…":"Rate unavailable";
@@ -446,13 +443,26 @@ function timelineRow(cells,group){
     '<span class="mobile-field-label" aria-hidden="true">'+label+'</span>':"")+content+'</td>';
  }).join("")+'</tr>';
 }
+function copEstimate(amount,label){
+ return '<small class="row-cop-estimate" data-cop-estimate="'+esc(amount)+'" hidden><span></span>'+
+  entryHelp(label,"Estimated USD equivalent at the reference rate.")+'</small>';
+}
+function movementTotal(movements){
+ return [movements.reduce((total,movement)=>total+(movement.amount??0),0),
+  movements.filter(movement=>movement.amount===null).length];
+}
+function copExpenseSubtotal(period,closed){
+ const expenses=period.events.filter(event=>event.type==="expense"&&
+  (event.mode==="actual"||(!closed&&event.stays)));
+ return movementTotal(expenses.map(event=>({amount:event.mode==="actual"?event.actual:event.plan})));
+}
 function entrySubtotal(group,rows,figures,closed){
- const line=(label,amount,currency,missing=0)=>'<tr role="row"><th role="rowheader" scope="row" colspan="3">'+label+
+ const line=(label,amount,currency,missing=0,estimate="")=>'<tr role="row"><th role="rowheader" scope="row" colspan="3">'+label+
   '</th><td role="cell">'+cash(amount,currency)+(missing?'<small>'+missing+' '+(missing===1?"amount":"amounts")+' missing</small>':"")+
-  '</td><td role="cell" colspan="'+(group==="remittances"?4:5)+'"></td></tr>';
+  estimate+'</td><td role="cell" colspan="'+(group==="remittances"?4:5)+'"></td></tr>';
  const sumsFor=(currency,predicate)=>{
   const movements=rows.flatMap(row=>row.movements[currency]??[]).filter(predicate);
-  return [movements.reduce((total,movement)=>total+(movement.amount??0),0),movements.filter(movement=>movement.amount===null).length];
+  return movementTotal(movements);
  };
  if(group==="remittances"){
   const [sent,sentMissing]=sumsFor("USD",movement=>!movement.fee);
@@ -462,7 +472,7 @@ function entrySubtotal(group,rows,figures,closed){
  }
  const currency=group==="usd"?"USD":"COP";
  const [income,incomeMissing]=sumsFor(currency,movement=>movement.type==="income");
- const [expense,expenseMissing]=sumsFor(currency,movement=>movement.type==="expense");
+ const [expense,expenseMissing]=currency==="COP"?copExpenseSubtotal(figures,closed):sumsFor(currency,movement=>movement.type==="expense");
  const closing=figures.ending;
  const closingLabel=closed?"Confirmed closing balance":"Projected closing balance";
  const detail=closed?"":closing===null?
@@ -472,7 +482,7 @@ function entrySubtotal(group,rows,figures,closed){
   '<td role="cell"><strong class="'+(closing<0?(closed?"posted-negative":"forecast-negative"):"")+'">'+
   (closing===null?"Unknown":cash(closing,currency))+'</strong>'+(detail?'<small>'+detail+'</small>':"")+
   '</td><td role="cell" colspan="3"></td></tr>';
- return line("Income subtotal",income,currency,incomeMissing)+line("Expense subtotal",expense,currency,expenseMissing)+endingRow;
+ return line("Income subtotal",income,currency,incomeMissing)+line("Expense subtotal",expense,currency,expenseMissing,currency==="COP"?copEstimate(expense,"USD estimate for Colombia expense subtotal"):"")+endingRow;
 }
 function monthExpenseTotals(summary){
  const rows=currencies.map(c=>{
@@ -585,7 +595,7 @@ function entries(m,allReports){
   const mainAmount=outgoing?inline(r,outgoing.actual?"actual":"plan","amount",tone((income&&outgoing.amount>0?"+":"")+cash(outgoing.amount,cc),color)):"—";
   const arrivalLabel=tx&&incoming&&outgoing?(incoming.actual?"Arrived ":"Arrival ")+(incoming.date||"not set"):"";
   const estimate=!tx&&cc==="COP"&&outgoing&&!outgoing.actual&&outgoing.amount!==null?
-   '<small class="row-cop-estimate" data-cop-estimate="'+esc(outgoing.amount)+'" hidden><span></span>'+entryHelp("USD estimate for "+r.name,"Estimated USD equivalent at the reference rate.")+'</small>':"";
+   copEstimate(outgoing.amount,"USD estimate for "+r.name):"";
   const transferAmounts=tx?
    (incoming?'<small>COP '+(incoming.actual?"received":"expected")+': '+inline(r,incoming.actual?"receivedActual":"received","COP amount",cash(incoming.amount,"COP"))+'</small>':"")+
    (fee?'<small>Fee '+inline(r,fee.actual?"feeActual":"fee","USD fee",cash(fee.amount,"USD"))+'</small>':"")+
@@ -677,6 +687,11 @@ function entries(m,allReports){
  };
  const monthEnd=month+"-"+new Date(+month.slice(0,4),+month.slice(5),0).getDate();
  const projection=copProjection(allReports[month].COP,{start:month+"-01",end:monthEnd});
+ const [copExpenses,missingCopExpenses]=copExpenseSubtotal(current.COP,closed);
+ const expenseDefault=copExpenses>0&&!missingCopExpenses?
+  '<div class="remittance-plan-summary"><div><strong>Colombia expense subtotal</strong><p>'+cash(copExpenses,"COP")+
+  ' '+copEstimate(copExpenses,"USD estimate for remittance default")+'</p><p class="muted">Full month’s expenses before Colombian income, available cash or other transfers.</p></div>'+
+  button("Use expense subtotal","subtotal-transfer")+'</div>':"";
 
 
  const renderCardPayment=(id,payment,cc)=>{
@@ -706,7 +721,7 @@ function entries(m,allReports){
   return '<div class="entry-group" data-entry-group="'+group+'"><h3 id="expenses-'+group+'" tabindex="-1">'+title+'</h3>'+
    (!closed&&group!=="remittances"&&forecasts[group.toUpperCase()].incomplete?'<p class="muted cop-expense-reference">Upcoming balances are estimates. Undated entries are excluded from the timeline. Missing amounts can leave later balances blank.</p>':"")+
   (group==="cop"&&rows&&!closed?'<p class="muted cop-expense-reference" id="cop-expense-reference"></p>':"")+
-   (group==="remittances"&&!m.closed?plannerMarkup(projection):"")+
+   (group==="remittances"&&!m.closed?expenseDefault+plannerMarkup(projection):"")+
    (rows||forecasts[cc]?table(headers(group),rows||'<tr><td colspan="9">No entries in this currency.</td></tr>',
     "entries-table",tableLabel,entrySubtotal(group,entries,current[cc],closed)):'<p class="muted">No entries in this group.</p>')+'</div>';
  }).join("")+monthExpenseTotals(allReports[month])+'</section></div>';
@@ -1239,7 +1254,18 @@ function action(raw){
    },"Save schedule");
   return;
  }
- if(a==="add"&&!m.closed){entry({},arg);return;}
+ if((a==="subtotal-transfer"||a==="add")&&!m.closed){
+  if(a==="subtotal-transfer"||(arg==="transfer"&&!m.rows.some(row=>row.kind==="transfer"))){
+   const [amount,missing]=copExpenseSubtotal(report(state)[month].COP,false);
+   if(amount>0&&!missing){
+    const plan=referenceRate?Math.round(amount/referenceRate.rate*100)/100:null;
+    entry({name:"Transfer to Colombia",received:amount,plan,
+     note:"Draft uses the Colombia expense subtotal. Confirm the USD amount and fee with your provider."},"transfer");
+    return;
+   }
+  }
+  entry({},arg);return;
+ }
  if(a==="schedule"&&m&&!m.closed){
   const r=m.rows.find(item=>item.id===arg);
   if(!r)return;
