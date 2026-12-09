@@ -43,7 +43,8 @@ export function row(key, old={}){
 }
 export const cardPlan = r => r.kind === "expense" ? r.cardPlan : null;
 const validCardPlan = p => p == null || (typeof p.name === "string" && p.name.trim() && (p.appliesToPosted === undefined || typeof p.appliesToPosted === "boolean") && Number.isFinite(p.charge) && p.charge > 0 && (p.due === "" || dateOk(p.due)) && (p.posted === "" || (p.due && dateOk(p.posted))));
-const validRow=r=>r&&(r.memo===undefined||(typeof r.memo==="string"&&r.memo.length<=noteLimit))&&validCardPlan(r.cardPlan)&&typeof r.id==="string"&&typeof r.name==="string"&&typeof r.category==="string"&&
+const validPostingTrm=p=>p===undefined||(p&&dateOk(p.date)&&Number.isFinite(p.rate)&&p.rate>0);
+const validRow=r=>r&&validPostingTrm(r.postingTrm)&&(r.memo===undefined||(typeof r.memo==="string"&&r.memo.length<=noteLimit))&&validCardPlan(r.cardPlan)&&typeof r.id==="string"&&typeof r.name==="string"&&typeof r.category==="string"&&
  ["income","expense","transfer"].includes(r.kind)&&currencies.includes(r.cc)&&
  ["plan","actual","received","receivedActual","fee","feeActual"].every(k=>number(r[k]))&&
  ["due","arrival","actualDate","arrivalActual"].every(k=>r[k]===""||dateOk(r[k]));
@@ -151,7 +152,7 @@ export function generated(rule,key,ruleId){
  const lag=t.kind==="transfer"&&t.arrival&&t.due?(Date.parse(t.arrival)-Date.parse(t.due)):0;
  return occurrences(rule,key).map(due=>applySchoolEstimate({...t,id:id(),rule:ruleId,due,
   arrival:new Date(Date.parse(due)+lag).toISOString().slice(0,10),
-  memo:undefined,cardPlan:null,actual:null,actualDate:"",arrivalActual:"",receivedActual:null,feeActual:null,source:"",marker:""},rule));
+  memo:undefined,postingTrm:undefined,cardPlan:null,actual:null,actualDate:"",arrivalActual:"",receivedActual:null,feeActual:null,source:"",marker:""},rule));
 }
 export function draftMonth(state,key){
  const prior=state.months[Object.keys(state.months).sort().at(-1)];

@@ -9,7 +9,7 @@ import { copProjection } from "./remittance-planner.mjs?preview=cop-funding-rang
 import { plannerMarkup, mountPlanner } from "./remittance-ui.mjs?preview=planner-dialog";
 import { getReferenceRate, trmDay, trmSource } from "./reference-rate.mjs";
 import {validatePostingChange, reviewMonth, monthCsv} from "./ledger.mjs?preview=coverage-correction";
-import {blank,row,id,restore,report,draftMonth,nextMonth,netEstimate,applyScenario,schedules,currencies,generated,occurrences,incomeGroups,incomeSource,incomeSources,incomePerson,markerCadence,seedSpouseForecast,backupPaycheckEstimate,refreshSchoolEstimates,usesSchoolCalendar} from "./model.mjs?preview=coverage-correction";
+import {blank,row,id,restore,report,draftMonth,nextMonth,netEstimate,applyScenario,schedules,currencies,generated,occurrences,incomeGroups,incomeSource,incomeSources,incomePerson,markerCadence,seedSpouseForecast,backupPaycheckEstimate,refreshSchoolEstimates,usesSchoolCalendar} from "./model.mjs?preview=posting-trm";
 const $=id=>document.getElementById(id);
 const shortfallDemo=new URLSearchParams(location.search).get("demo")==="shortfall";
 const key="household-budget-v2-option-d";
@@ -28,8 +28,8 @@ const people=()=>[...new Set([...(state.householdMembers??[]),
  ...Object.values(state.months).flatMap(m=>m.rows).filter(r=>r.kind==="income").map(incomePerson).filter(Boolean)])];
 const esc=x=>String(x??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const cash=(v,c)=>v===null?"—":new Intl.NumberFormat("en-US",{style:"currency",currency:c,currencyDisplay:"narrowSymbol",maximumFractionDigits:c==="USD"?2:0}).format(v)+" "+c;
-const rateLabel=(sent,received,actual=false)=>sent>0&&received!==null?'<small class="rate-help">'+new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(received/sent)+' COP/USD'+
- entryHelp(actual?"posted exchange rate":"estimated exchange rate",actual?"COP received divided by USD sent. The fee is separate.":"Estimated COP divided by planned USD sent. The fee is separate.")+'</small>':"";
+const rateLabel=(sent,received,actual=false)=>sent>0&&received!==null?'<small class="rate-help">'+new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(received/sent)+' COP/USD'+(actual?' · Provider':'')+
+ entryHelp(actual?"posted provider exchange rate":"estimated exchange rate",actual?"COP received divided by USD sent. The fee is separate.":"Estimated COP divided by planned USD sent. The fee is separate.")+'</small>':"";
 const tone=(value,cls)=>'<span class="'+cls+'-tone">'+value+'</span>';
 const movement=(kind,label,iconOnly=false,detail="")=>{
  const path={income:"M8 3v10m-4-4 4 4 4-4",expense:"M8 13V3m-4 4 4-4 4 4",remittance:"M3 5h10m-3-3 3 3-3 3m3 3H3m3-3-3 3 3 3"}[kind];
@@ -63,6 +63,9 @@ const localDay=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth
 const entryAnchor=()=>["#cash-flow-timeline","#expenses-usd","#expenses-cop","#expenses-remittances"].includes(location.hash)?location.hash.slice(1):"";
 let referenceRate=null, referenceRequest=null, referenceChecked=0, referenceDay="";
 const remittancePlans=new Map();
+const postingTrmRequests=new Map();
+const postingTrmRates=new Map();
+const postingTrmRetries=new Map();
 let searchedMonth, entryQuery="";
 let state=blank(),tab=entryAnchor()?"Entries":"Overview",month,selected=[];
 const toolbarObserver=new ResizeObserver(([entry])=>{
@@ -292,6 +295,57 @@ function refreshReferenceRate(){
  showReferenceRate();
 }
 let renderedDay="";
+function postingTrmDate(r){
+ return r.actual!==null&&(r.kind==="transfer"||(r.kind==="expense"&&r.cc==="COP"))?r.actualDate:"";
+}
+function postingTrmLabel(r){
+ const date=postingTrmDate(r);
+ const snapshot=r.postingTrm;
+ if(!date)return "TRM needs a posted date";
+ if(snapshot?.date!==date)return "TRM not yet locked";
+ const rate=new Intl.NumberFormat("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}).format(snapshot.rate);
+ const usd=r.kind==="expense"?" · ≈ "+cash(r.actual/snapshot.rate,"USD"):"";
+ return "Locked TRM ("+date+") · "+rate+" COP/USD"+usd;
+}
+function refreshPostingTrm(){
+ if(!month)return;
+ const rows=Object.values(state.months).flatMap(period=>period.rows);
+ const dates=new Set();
+ const latest=trmDay();
+ for(const r of rows){
+  const date=postingTrmDate(r);
+  const visibleMonth=date.startsWith(month+"-")||
+   (r.kind==="transfer"&&(r.arrivalActual||r.arrival).startsWith(month+"-"));
+  if(date&&visibleMonth&&date<=latest&&r.postingTrm?.date!==date)dates.add(date);
+ }
+ const apply=(date,rate)=>{
+  let changed=false;
+  for(const period of Object.values(state.months))for(const r of period.rows){
+   if(postingTrmDate(r)!==date||r.postingTrm?.date===date)continue;
+   r.postingTrm={date,rate};
+   changed=true;
+  }
+  if(!changed)return;
+  const records=new Map(Object.values(state.months).flatMap(period=>period.rows.map(r=>[r.id,r])));
+  for(const label of document.querySelectorAll("[data-posting-trm]")){
+   const r=records.get(label.dataset.postingTrm);
+   if(r&&postingTrmDate(r)===date)label.textContent=postingTrmLabel(r);
+  }
+  if(save())void sync?.reconcile();
+ };
+ for(const date of dates){
+  if(postingTrmRates.has(date)){apply(date,postingTrmRates.get(date));continue;}
+  if(postingTrmRequests.has(date)||(postingTrmRetries.get(date)??0)>Date.now())continue;
+  const request=getReferenceRate(date).then(snapshot=>{
+   if(snapshot.from>date||snapshot.through<date)throw Error("TRM unavailable for posting date");
+   postingTrmRates.set(date,snapshot.rate);
+   postingTrmRetries.delete(date);
+   apply(date,snapshot.rate);
+  }).catch(()=>postingTrmRetries.set(date,Date.now()+5*60*1000))
+   .finally(()=>postingTrmRequests.delete(date));
+  postingTrmRequests.set(date,request);
+ }
+}
 function render(){
  renderedDay=localDay();
  if(searchedMonth!==month){
@@ -324,6 +378,7 @@ function render(){
  $("view").innerHTML= (m.closed&&typeof m.closingNote==="string"?'<p class="muted">Closing note: '+esc(m.closingNote)+'</p>':"")+'<nav class="tabs tab-strip" aria-label="Budget views">'+tabs+'</nav>'+
  ({Overview:()=>overview(m,summary),Entries:()=>entries(m,allReports),"Category budgets":()=>categories(m,allReports),"Income scenarios":()=>scenarios(m,summary)})[tab]();
  refreshReferenceRate();
+ refreshPostingTrm();
  const planner=$("remittance-planner");
  if(planner)mountPlanner(planner,summary.COP,month,{
   today:localDay(),
@@ -642,10 +697,13 @@ function entries(m,allReports){
   const arrivalLabel=tx&&incoming&&outgoing?(incoming.actual?"Arrived ":"Arrival ")+(incoming.date||"not set"):"";
   const estimate=!tx&&cc==="COP"&&outgoing&&!outgoing.actual&&outgoing.amount!==null?
    copEstimate(outgoing.amount,"USD estimate for "+r.name):"";
+  const postedRate=tx?r.actual!==null&&r.receivedActual!==null:outgoing?.actual;
+  const lockedTrm=(tx?r.actual!==null:!income&&cc==="COP"&&outgoing?.actual)?
+   '<small class="posting-trm" data-posting-trm="'+esc(r.id)+'">'+esc(postingTrmLabel(r))+'</small>':"";
   const transferAmounts=tx?
    (incoming?'<small>COP '+(incoming.actual?"received":"expected")+': '+inline(r,incoming.actual?"receivedActual":"received","COP amount",cash(incoming.amount,"COP"))+'</small>':"")+
    (fee?'<small>Fee '+inline(r,fee.actual?"feeActual":"fee","USD fee",cash(fee.amount,"USD"))+'</small>':"")+
-   (outgoing&&incoming?rateLabel(outgoing.amount,incoming.amount,outgoing.actual&&incoming.actual):""):"";
+   (postedRate?rateLabel(r.actual,r.receivedActual,true):outgoing&&incoming?rateLabel(outgoing.amount,incoming.amount):""):"";
   const outgoingClear=editable(r)&&(!tx||outgoing)?clearAction(r,tx?"USD":""):"";
   const incomingClear=editable(r)&&tx&&incoming?clearAction(r,"COP"):"";
   const desktopClear=control=>control?'<span class="timeline-desktop-clear">'+control+'</span>':"";
@@ -662,7 +720,7 @@ function entries(m,allReports){
    (r.category?"<small>"+inline(r,"category","category")+"</small>":"")+(tx&&r.provider?"<small>"+esc(r.provider)+"</small>":""),
    movement(color,tx?"Remittance from USD to COP":income?"Income":"Expense",true),
    scheduleCell(r,date,(outgoing??fee??incoming)?.actual,arrivalLabel),
-   mainAmount+transferAmounts+estimate,
+   mainAmount+transferAmounts+estimate+lockedTrm,
    '<div class="cleared-stack">'+(tx?transferStatus:status(outgoing?.actual?outgoing.amount:null,r.actualDate,income?"":r.due,outgoing?.amount)+desktopClear(outgoingClear))+'</div>',
    tx?[movements.USD?after(r,"USD"):"",movements.COP?after(r,"COP"):""].filter(Boolean).join("<br>"):after(r,cc),
    ...(!tx?[income?"—":paymentPlan(r,cc,outgoing)]:[]),
@@ -1579,7 +1637,7 @@ if(shortfallDemo){
 function refreshVisibleView(){
  if(document.hidden)return;
  if(localDay()!==renderedDay&&!document.querySelector("dialog[open], .inline-editor"))render();
- else refreshReferenceRate();
+ else {refreshReferenceRate();refreshPostingTrm();}
 }
 setInterval(refreshVisibleView,60*1000);
 document.addEventListener("visibilitychange",refreshVisibleView);
