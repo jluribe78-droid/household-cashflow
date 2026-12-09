@@ -1,4 +1,4 @@
-import { copProjection, evaluateQuote } from "./remittance-planner.mjs?preview=cop-funding-range";
+import { copProjection, evaluateQuote } from "./remittance-planner.mjs?preview=cash-rules";
 
 const providers = [
   ["Western Union", "https://www.westernunion.com/us/en/send-money-to-colombia.html"],
@@ -20,7 +20,7 @@ function summaryTitle(target,incomplete,receipts){
   return receipts?"Covered with planned transfers":"No remittance needed";
 }
 
-export function plannerMarkup(projection,unsentTransfers) {
+export function plannerMarkup(projection) {
   const missing = projection.target === null;
   const title = summaryTitle(projection.target,projection.incomplete,projection.totals.receipts);
   const note = missing ? "Enter available COP to calculate how much to send." : projection.firstNeed ?
@@ -28,13 +28,12 @@ export function plannerMarkup(projection,unsentTransfers) {
     "Some movements still need a date or amount." : "Based on this month’s expected movements.";
   const balance = missing ? "" : "COP opening balance · "+displayCop(projection.available)+". ";
   return '<div class="remittance-planner" id="remittance-planner"><div class="remittance-plan-summary">'+
-    '<div aria-live="polite"><strong data-remittance-summary>'+title+'</strong><p class="muted" data-remittance-note>'+balance+note+'</p>'+
-    '<p class="muted" data-remittance-skip hidden>'+(unsentTransfers===1?"If you won’t send the scheduled transfer, choose Skip this transfer on its row.":"If you won’t send a scheduled transfer, choose Skip this transfer on its row.")+'</p></div>'+
+    '<div aria-live="polite"><strong data-remittance-summary>'+title+'</strong><p class="muted" data-remittance-note>'+balance+note+'</p></div>'+
     '<button type="button" data-open-planner>'+(missing?"Enter available COP":projection.target?"Plan a remittance":"Review plan")+'</button></div>'+
     '<dialog class="planner-dialog" aria-labelledby="planner-dialog-title"><div data-planner-editor></div></dialog></div>';
 }
 
-export function mountPlanner(root, period, month, { makeDraft, today, savedPlan, rememberPlan, unsentTransfers }) {
+export function mountPlanner(root, period, month, { makeDraft, today, savedPlan, rememberPlan }) {
   const container = root.querySelector("[data-planner-editor]");
   const dialog = root.querySelector(".planner-dialog");
   const launcher = root.querySelector("[data-open-planner]");
@@ -268,7 +267,6 @@ export function mountPlanner(root, period, month, { makeDraft, today, savedPlan,
     if(firstNeed)notes.push("First funds needed by "+dateLabel(firstNeed)+".");
     if(incomplete)notes.push(incomplete+" undated or unpriced "+(incomplete===1?"movement is":"movements are")+" excluded.");
     root.querySelector("[data-remittance-note]").textContent=notes.join(" ");
-    root.querySelector("[data-remittance-skip]").hidden=!(target===0&&unsentTransfers&&!receipts);
     launcher.textContent=target?"Plan a remittance":"Review plan";
   }
   function keepPlan() {

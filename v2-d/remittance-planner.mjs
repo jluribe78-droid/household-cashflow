@@ -1,3 +1,5 @@
+import { cashDelta } from "./cash-movement.mjs";
+
 export function copProjection(period, { start, end, includeTransfers = true, includeIncome = true, availableOverride = null }) {
   const dates = new Map();
   const totals = { bills: 0, posted: 0, localIncome: 0, receipts: 0 };
@@ -16,7 +18,7 @@ export function copProjection(period, { start, end, includeTransfers = true, inc
       incomplete++;
       continue;
     }
-    const delta = ["expense","out","card-payment"].includes(event.type) ? -(amount-(event.cardCharge??0)) : amount;
+    const delta = cashDelta(event, amount);
     if (date < start) {
       if (actual && available !== null) available += delta;
       if (!actual && ["expense","card-payment"].includes(event.type)) reservedBills -= delta;
@@ -57,6 +59,11 @@ export function copProjection(period, { start, end, includeTransfers = true, inc
   });
   return { days, firstNeed, firstAmount, target: lowest === null ? null : Math.ceil(Math.max(0, -lowest)),
     available, reservedBills, earlierExpected, incomplete, totals };
+}
+
+export function copCoverageWithoutNewFunds(period, start, end) {
+  const projection = copProjection(period, { start, end, includeTransfers: false, includeIncome: false });
+  return projection.target === 0 && projection.incomplete === 0;
 }
 
 export function evaluateQuote({ total, fee, cop, arrival }, target, budget, deadline) {

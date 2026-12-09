@@ -1,3 +1,5 @@
+import { cashDelta, isCashOutflow } from "./cash-movement.mjs";
+
 // Build the row-level forecast from the same dated movements used by the report.
 // Actual postings use their recorded order. On any given day, expected inflows
 // are counted after expected outflows because their posting order is unknown.
@@ -13,11 +15,10 @@ export function entryForecast(period, currency) {
     if (!actual && !event.stays) return [];
     const date = actual ? event.posted || event.due : event.due;
     const amount = actual ? event.actual : event.plan;
-    const cashAmount = amount === null ? null : amount - (event.cardCharge ?? 0);
-    const outgoing = ["expense", "out", "card-payment"].includes(event.type);
+    const outgoing = isCashOutflow(event);
     const priority = actual ? 0 : outgoing ? 1 : 2;
     if ((!date || amount === null) && !event.fee) incomplete = true;
-    return [{ ...event, date, amount, cashAmount, priority, outgoing, actual, order }];
+    return [{ ...event, date, amount, delta: cashDelta(event, amount), priority, outgoing, actual, order }];
   });
   for (const event of events) {
     if (!entries.has(event.rowId)) entries.set(event.rowId, []);
@@ -33,9 +34,8 @@ export function entryForecast(period, currency) {
     if (event.amount === null) unreliable = true;
     const before = displayBalance(balance);
     if (balance !== null && event.amount !== null) {
-      const delta = event.outgoing ? -event.cashAmount : event.cashAmount;
-      balance += delta;
-      if (event.actual) cleared += delta;
+      balance += event.delta;
+      if (event.actual) cleared += event.delta;
     }
     const value = unreliable ? null : displayBalance(balance);
     const amountNeeded = value !== null && value < 0 && before > value && !event.actual ? -value : 0;

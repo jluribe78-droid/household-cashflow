@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { report, blank, row } from "../v2-d/model.mjs";
 import { entryForecast } from "../v2-d/entry-forecast.mjs";
+import { copCoverageWithoutNewFunds } from "../v2-d/remittance-planner.mjs";
 
 const month="2026-12", next="2027-01";
 const day=n=>month+"-"+String(n).padStart(2,"0");
@@ -31,6 +32,12 @@ test("Cash Left follows cash, credit, fees, and arrivals in date order", () => {
   assert.equal(balances.get("card").value,95);
   assert.equal(balances.get("card:card").value,45);
   assert.equal(reports[next].USD.opening,45);
+  for(const key of [month,next])for(const cc of ["USD","COP"]){
+    const period=reports[key][cc];
+    const points=[...forecast(key,cc).movementBalances.values()];
+    if(points.length)assert.equal(points.at(-1).value,period.ending);
+    if(key===next)assert.equal(period.opening,reports[month][cc].ending);
+  }
   assert.equal(reports[month].COP.ending,100000);
   assert.equal(forecast(next,"COP").balances.get("transfer").value,500000);
   assert.equal(reports[month].USD.plannedExpense,1165);
@@ -55,4 +62,20 @@ test("Cash Left handles exact zero and an unknown amount or opening balance", ()
   state.initial.USD=null;
   reports=report(state);
   assert.equal(forecast().balances.get("a").value,null);
+});
+
+test("Remittance coverage uses available COP without treating pending deposits as cash", () => {
+  const state = blank();
+  state.initial = { USD: 1000, COP: 100000 };
+  const bill = make("Colombia bill", "expense", 90000, 8, { cc: "COP" });
+  const transfer = make("Remittance", "transfer", 30, 4, { received: 120000 });
+  const pendingIncome = make("Expected income", "income", 100000, 5, { cc: "COP" });
+  state.months[month] = { rows: [bill, transfer, pendingIncome], closed: null };
+  const available = () => copCoverageWithoutNewFunds(report(state)[month].COP, day(9), day(31));
+  assert.equal(available(), true);
+  assert.equal(report(state)[month].USD.ending, 970);
+  bill.plan = 110000;
+  assert.equal(available(), false);
+  bill.plan = null;
+  assert.equal(available(), false);
 });

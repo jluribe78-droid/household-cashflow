@@ -1,3 +1,4 @@
+import { cashDelta } from "./cash-movement.mjs";
 import { noteLimit } from "./entry-notes.mjs";
 import { schoolPaycheck, schoolEstimatePrefix } from "./school-paycheck.mjs";
 import {valid, netEstimate, nextMonth} from "../model.mjs";
@@ -204,14 +205,13 @@ export function report(state){
    const sums={plannedIncome:0,plannedExpense:0,actualIncome:0,actualExpense:0,plannedRemittance:0,actualRemittance:0,actualChange:0,forecastChange:0,unknown:0,unscheduled:0};
    const dated=[];
    for(const l of rows){
-    const sign=["expense","out","card-payment"].includes(l.type)?-1:1;
     const isActual=l.mode==="actual", amount=isActual?l.actual:l.plan;
     if(l.type==="income")sums[isActual?"actualIncome":"plannedIncome"]+=amount??0;
     if(l.type==="expense")sums[isActual?"actualExpense":"plannedExpense"]+=amount??0;
     if(l.type==="in"||l.type==="out")sums[isActual?"actualRemittance":"plannedRemittance"]+=amount??0;
     if(!isActual&&!l.stays)continue;
     if(amount===null){sums.unknown++;continue;}
-    const delta=sign*(amount-(l.cardCharge??0));
+    const delta=cashDelta(l,amount);
     if(isActual)sums.actualChange+=delta;
     sums.forecastChange+=delta;
     if(!amount&&(!isActual||l.fee))continue;
