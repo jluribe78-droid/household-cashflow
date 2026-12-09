@@ -339,3 +339,23 @@
   dialog { max-block-size: calc(100dvh - 1.5rem); }
   :is(.budget-form,.planner-form,.inline-editor) :is(input,select,textarea) { font-size: 1rem; }
 }
+
+@media (max-width: 640px) {
+  .app-header > .actions {
+    inline-size: 100%;
+    justify-content: flex-end;
+    gap: 0 var(--space-2);
+  }
+  .app-header :is(#sync-actions, #backup-actions) {
+    justify-content: flex-end;
+    gap: 0 var(--space-1);
+  }
+  .app-header #sync-status { text-align: end; }
+  .app-header :is(#sync-control, .backup-action) {
+    min-block-size: 44px;
+    padding-inline: .35rem;
+    white-space: nowrap;
+  }
+  .app-header .backup-action { gap: .25rem; }
+  .app-header .backup-label-detail { display: none; }
+}
