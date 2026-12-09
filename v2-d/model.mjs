@@ -78,7 +78,10 @@ export function restore(data){
  if(data.archivedIncomeSources!==undefined&&(!Array.isArray(data.archivedIncomeSources)||!data.archivedIncomeSources.every(s=>typeof s==="string")))throw Error("Invalid archived income sources");
  if(data.householdMembers!==undefined&&(!Array.isArray(data.householdMembers)||!data.householdMembers.every(n=>typeof n==="string"&&n.trim())))throw Error("Invalid household members");
  if(!Object.values(data.rules).every(r=>r.schoolPay===undefined||(r.schoolPay&&Number.isInteger(r.schoolPay.lagDays)&&r.schoolPay.lagDays>=0&&r.schoolPay.lagDays<=31&&typeof r.schoolPay.paidPlanningDays==="boolean")))throw Error("Invalid school pay settings");
- if(data.cards!==undefined&&(!Array.isArray(data.cards)||!data.cards.every(name=>typeof name==="string"&&name.trim())))throw Error("Invalid card names");
+ for(const key of ["cards","colombiaCards","colombiaCreditLines"]){
+  if(data[key]!==undefined&&(!Array.isArray(data[key])||!data[key].every(name=>typeof name==="string"&&name.trim())))
+   throw Error("Invalid payment method names");
+ }
  const records=[...Object.values(data.months).flatMap(m=>m.rows),...Object.values(data.rules).map(rule=>rule.template)];
  const namedSources=new Map(records.filter(r=>r.kind==="income"&&r.incomeOwner?.trim()&&personInLabel(r.incomeGroup))
   .map(r=>[r.incomeGroup,r.incomeOwner.trim()]));

@@ -9,7 +9,7 @@ import { copProjection } from "./remittance-planner.mjs?preview=cop-funding-rang
 import { plannerMarkup, mountPlanner } from "./remittance-ui.mjs?preview=opening-cop";
 import { getReferenceRate, trmDay, trmSource } from "./reference-rate.mjs";
 import {validatePostingChange, reviewMonth, monthCsv} from "./ledger.mjs?preview=skip-remittance";
-import {blank,row,id,restore,report,canSkipRemittance,draftMonth,nextMonth,netEstimate,applyScenario,schedules,currencies,generated,occurrences,incomeGroups,incomeSource,incomeSources,incomePerson,markerCadence,seedSpouseForecast,backupPaycheckEstimate,refreshSchoolEstimates,usesSchoolCalendar} from "./model.mjs?preview=skip-remittance";
+import {blank,row,id,restore,report,canSkipRemittance,draftMonth,nextMonth,netEstimate,applyScenario,schedules,currencies,generated,occurrences,incomeGroups,incomeSource,incomeSources,incomePerson,markerCadence,seedSpouseForecast,backupPaycheckEstimate,refreshSchoolEstimates,usesSchoolCalendar} from "./model.mjs?preview=country-coverage";
 const $=id=>document.getElementById(id);
 const shortfallDemo=new URLSearchParams(location.search).get("demo")==="shortfall";
 const key="household-budget-v2-option-d";
@@ -74,7 +74,9 @@ const toolbarObserver=new ResizeObserver(([entry])=>{
 if(!shortfallDemo){
  try{const raw=localStorage.getItem(key);if(raw)state=restore(JSON.parse(raw));}catch{}
 }
-const cardNames=()=>state.cards??[];
+const paymentGroups=cc=>cc==="COP"?
+ [["COL · Credit cards",state.colombiaCards??[]],["COL · Credit lines",state.colombiaCreditLines??[]]]:
+ [["US · Credit cards",state.cards??[]]];
 const canCorrectCoverage=r=>r.kind==="expense"&&!r.cardPlan?.posted&&
  !(r.actual!==null&&state.months[(r.actualDate||r.due).slice(0,7)]?.closed);
 const keys=()=>Object.keys(state.months).sort();
@@ -121,6 +123,13 @@ let sync;
 const update=()=>{const saved=save();render();if(saved)void sync?.reconcile();return saved;};
 const button=(label,action,cls="")=>'<button type="button" class="'+cls+'" data-action="'+action+'">'+label+'</button>';
 const options=(values,value)=>values.map(v=>'<option'+(v===value?' selected':'')+'>'+esc(v)+'</option>').join("");
+function coverageOptions(cc,selected,retained){
+ const groups=paymentGroups(cc);
+ const available=groups.flatMap(([,names])=>names);
+ return options(["Cash"],selected)+groups.filter(([,names])=>names.length).map(([label,names])=>
+  '<optgroup label="'+label+'">'+options(names,selected)+'</optgroup>').join("")+
+  (retained&&!available.includes(retained)?options([retained],selected):"");
+}
 const input=(label,name,value,type="text",extra="")=>'<label>'+label+'<input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+extra+'></label>';
 const number=(label,name,value,extra="")=>input(label,name,value,"number",'step="any" '+extra);
 const select=(label,name,values,value)=>'<label>'+label+'<select name="'+name+'">'+options(values,value)+'</select></label>';
@@ -1049,7 +1058,7 @@ function entry(old={},kind=old.kind,quotedDraft=false,focusPayment=false){
  const archived=archivedSources();
  const expense=r.kind==="expense";
  const canEditPayment=canCorrectCoverage(r);
- const cards=canEditPayment?[...new Set([...cardNames(),...(r.cardPlan?[r.cardPlan.name]:[])])]:[];
+ const selectedPayment=r.cardPlan?.name??"Cash";
  let newMember="";
  form(title,'<fieldset class="form-section"><legend>Entry details</legend><div class="fields">'+input("Name","name",r.name,"text","required")+
  (!tx?select("Currency","cc",currencies,cc):"")+(r.kind==="income"?
@@ -1068,12 +1077,11 @@ function entry(old={},kind=old.kind,quotedDraft=false,focusPayment=false){
  (r.kind==="expense"?'<label class="full autopay-field"><span><input type="checkbox" name="autopay" '+(r.autopay?"checked":"")+'> Autopay</span><small>Marks an automatic payment. Clear it once it posts.</small></label>':"")+
  '</div><p class="form-hint">A date puts the entry on the timeline. A repeat schedule also creates future occurrences.</p></fieldset>'+
  (expense?'<fieldset class="form-section"><legend>Coverage</legend><div class="fields">'+
-  (canEditPayment?select("Pay with","paymentCard",["Cash",...cards],r.cardPlan?.name??"Cash"):
+  (canEditPayment?'<label>Pay with<select name="paymentCard">'+coverageOptions(cc,selectedPayment,r.cardPlan?.name)+'</select></label>':
    '<p class="full"><strong>Pay with</strong> · '+esc(r.cardPlan?.name??"Cash")+'</p>')+
-  '</div><p class="form-hint">'+(canEditPayment?(cards.length?
-   (r.actual===null?"A card shifts its share of this expense out of projected cash.":"Correcting the payment method updates Cash Left and keeps the posted date and amount.")+
-   " Payment choices apply to this occurrence.":
-   "Add a card nickname in Manage cards to choose a card here."):"Coverage is locked for a closed posting month or a recorded card payment.")+'</p></fieldset>':"")+
+  '</div><p class="form-hint">'+(canEditPayment?
+   (r.actual===null?"Choosing a card or credit line shifts its share of this expense out of projected cash.":"Correcting the payment method updates Cash Left and keeps the posted date and amount.")+
+   " Payment options follow the expense currency. Add nicknames in Manage cards.":"Coverage is locked for a closed posting month or a recorded card payment.")+'</p></fieldset>':"")+
  '<fieldset class="form-section"><legend>Cleared amounts</legend><div class="fields">'+
  number(tx?"Actual USD sent":"Cleared amount","actual",r.actual,'min="0"')+
  input(tx?"Actual send date":"Posted date","actualDate",r.actualDate,"date")+
@@ -1099,9 +1107,12 @@ function entry(old={},kind=old.kind,quotedDraft=false,focusPayment=false){
   const card=d.get("paymentCard");
   const existing=r.cardPlan;
   const amount=edited.actual??edited.plan;
+  const cards=paymentGroups(edited.cc).flatMap(([,names])=>names);
+  if(edited.cc===r.cc&&existing)cards.push(existing.name);
+  if(card!=="Cash"&&!cards.includes(card))throw Error("Choose a payment option for the expense currency.");
   if(card==="Cash")edited.cardPlan=null;
   else if(card!==existing?.name||edited.plan!==r.plan||edited.actual!==r.actual){
-   if(!cards.includes(card)||!(amount>0))throw Error("Enter a positive expense amount to use a card.");
+   if(!(amount>0))throw Error("Enter a positive expense amount to use a card.");
    edited.cardPlan=existing?
     {...existing,name:card,charge:Math.min(existing.charge,amount)}:
     {name:card,charge:amount,due:"",posted:""};
@@ -1128,7 +1139,15 @@ function entry(old={},kind=old.kind,quotedDraft=false,focusPayment=false){
  if(schoolEstimated(edited))refreshSchoolEstimates(state);
  if(newMember&&edited.incomeOwner===newMember)(state.householdMembers??=[]).push(newMember);
  },"Save",old.id?removal(r):null);
- if(focusPayment)$("dialog").querySelector('[name="paymentCard"]')?.focus();
+ if(canEditPayment){
+  const fields=$("dialog").querySelector("form").elements;
+  fields.cc.addEventListener("change",()=>{
+   const sameCurrency=fields.cc.value===r.cc;
+   fields.paymentCard.innerHTML=coverageOptions(fields.cc.value,sameCurrency?selectedPayment:"Cash",
+    sameCurrency?r.cardPlan?.name:undefined);
+  });
+  if(focusPayment)fields.paymentCard.focus();
+ }
  if(quotedDraft){
   const fields=$("dialog").querySelector("form").elements;
   const showTotal=()=>{
@@ -1292,11 +1311,20 @@ function action(raw){
    },"Create month");return;
  }
  if(a==="cards"){
-  form("Manage cards",'<label>Card names<textarea name="cards" rows="8">'+esc(cardNames().join("\n"))+'</textarea></label>'+
-   '<p class="form-hint">Enter one nickname per line. Existing expenses keep their selected card.</p>',d=>{
-   const names=[...new Set(d.get("cards").split(/\r?\n/).map(name=>name.trim()).filter(Boolean))];
-   if(names.some(name=>name.length>80||name==="Cash"))throw Error("Use card nicknames of up to 80 characters, excluding Cash.");
-   state.cards=names;
+  const accountFields=[
+   ["cards","US · USD credit cards"],
+   ["colombiaCards","COL · COP credit cards"],
+   ["colombiaCreditLines","COL · COP credit lines"]
+  ];
+  form("Manage cards",'<p class="form-hint">Enter one nickname per line. Existing expenses keep their selected payment method.</p>'+
+   accountFields.map(([key,label])=>'<label>'+label+'<textarea name="'+key+'" rows="3">'+esc((state[key]??[]).join("\n"))+'</textarea></label>').join(""),d=>{
+   const lists=Object.fromEntries(accountFields.map(([key])=>
+    [key,[...new Set(d.get(key).split(/\r?\n/).map(name=>name.trim()).filter(Boolean))]]));
+   if(Object.values(lists).flat().some(name=>name.length>80||name.toLowerCase()==="cash"))
+    throw Error("Use nicknames of up to 80 characters, excluding Cash.");
+   if(lists.colombiaCards.some(name=>lists.colombiaCreditLines.some(line=>line.toLowerCase()===name.toLowerCase())))
+    throw Error("Use distinct nicknames for Colombia credit cards and credit lines.");
+   Object.assign(state,lists);
   });return;
  }
  if(a==="cover-card"&&m&&!m.closed){
