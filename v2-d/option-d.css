@@ -206,6 +206,9 @@
 #sync-status { color: #c5d3e6; font-size: var(--type-small); }
 .app-header #sync-control { color: white; }
 
+.cash-left-value { display: inline-grid; }
+.cash-left-value small { color: var(--muted); }
+
 .expenses-panel .entries-table tfoot .entries-closing :is(th, td) {
   border-block-start: 1px solid var(--line);
 }
