@@ -259,6 +259,8 @@
 .timeline-desktop-clear { display: contents; }
 
 @media (max-width: 640px), (max-width: 960px) and (pointer: coarse) {
+  .movement-legend { column-gap: var(--space-2); }
+  .movement-legend :is(.movement-legend-title, .movement-detail) { display: none; }
   .app-header { gap: var(--space-2); }
   .app-header > .actions { max-inline-size: 100%; }
   .month-header .opening-summary { inline-size: 100%; }

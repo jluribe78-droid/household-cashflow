@@ -31,11 +31,11 @@ const cash=(v,c)=>v===null?"—":new Intl.NumberFormat("en-US",{style:"currency"
 const rateLabel=(sent,received,actual=false)=>sent>0&&received!==null?'<small class="rate-help">'+new Intl.NumberFormat("en-US",{maximumFractionDigits:2}).format(received/sent)+' COP/USD'+
  entryHelp(actual?"posted exchange rate":"estimated exchange rate",actual?"COP received divided by USD sent. The fee is separate.":"Estimated COP divided by planned USD sent. The fee is separate.")+'</small>':"";
 const tone=(value,cls)=>'<span class="'+cls+'-tone">'+value+'</span>';
-const movement=(kind,label,iconOnly=false)=>{
+const movement=(kind,label,iconOnly=false,detail="")=>{
  const path={income:"M8 3v10m-4-4 4 4 4-4",expense:"M8 13V3m-4 4 4-4 4 4",remittance:"M3 5h10m-3-3 3 3-3 3m3 3H3m3-3-3 3 3 3"}[kind];
  return '<span class="movement-label '+kind+'-tone"><span class="movement-icon" '+(iconOnly?'role="img" aria-label="'+esc(label)+'" title="'+esc(label)+'"':'aria-hidden="true"')+'>'+
  '<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg></span>'+
- (iconOnly?"":'<span>'+esc(label)+'</span>')+'</span>';
+ (iconOnly?"":'<span>'+esc(label)+(detail?'<span class="movement-detail"> '+esc(detail)+'</span>':"")+'</span>')+'</span>';
 };
 const countryHeading=cc=>'<span class="country-flag" aria-hidden="true">'+(cc==="USD"?"🇺🇸":"🇨🇴")+'</span> '+(cc==="USD"?"United States · USD":"Colombia · COP");
 const expenseCadence=r=>r.cadenceChoice==="One time"?null:markerCadence(r.marker)??(r.source?"Monthly":null);
@@ -706,7 +706,7 @@ function entries(m,allReports){
    (!closed&&!payment.actual?button("Record","record-card:"+source.row.id,"tertiary"):"")+'</div>',"—",""
   ],cc.toLowerCase());
  };
- return '<a href="#expenses-usd" class="mobile-timeline-jump">Jump to cash flow</a><div class="movement-legend" aria-label="Entry type legend"><span>Legend</span>'+movement("income","Income in")+movement("expense","Expense out")+movement("remittance","Remittance between currencies")+'</div><div class="entries-layout">'+income+'<section class="expenses-panel" data-density="'+tableDensity.toLowerCase()+'"><div class="expenses-toolbar" id="expenses-toolbar"><div class="expenses-toolbar-box"><div class="split-head"><h2>Cash flow timeline</h2>'+(m.closed?"":'<div class="actions">'+button("Add expense","add:expense","primary")+button("Add remittance","add:transfer")+button("Manage cards","cards","tertiary")+'</div>')+'</div>'+
+ return '<a href="#expenses-usd" class="mobile-timeline-jump">Jump to cash flow</a><div class="movement-legend" role="group" aria-label="Entry type legend"><span class="movement-legend-title">Legend</span>'+movement("income","Income",false,"in")+movement("expense","Expense",false,"out")+movement("remittance","Remittance",false,"between currencies")+'</div><div class="entries-layout">'+income+'<section class="expenses-panel" data-density="'+tableDensity.toLowerCase()+'"><div class="expenses-toolbar" id="expenses-toolbar"><div class="expenses-toolbar-box"><div class="split-head"><h2>Cash flow timeline</h2>'+(m.closed?"":'<div class="actions">'+button("Add expense","add:expense","primary")+button("Add remittance","add:transfer")+button("Manage cards","cards","tertiary")+'</div>')+'</div>'+
  '<div class="timeline-controls"><nav class="entry-jump-links" aria-label="In this section"><span>In this section</span><a href="#expenses-usd">United States · USD</a><a href="#expenses-cop">Colombia · COP</a><a href="#expenses-remittances">Remittances</a></nav><label class="density-control">Density <select id="table-density">'+options(densities,tableDensity)+'</select></label></div>'+
  '</div></div>'+
  groups.map(([group,title,include])=>{
