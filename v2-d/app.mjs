@@ -475,8 +475,8 @@ function mountEntrySearch(toolbar){
  clear.addEventListener("click",reset);
  filter();
 }
-function timelineRow(cells,group,searchTerms){
- return '<tr class="timeline-row" role="row" data-search-text="'+esc(searchTerms.filter(Boolean).join(" "))+'">'+cells.map((content,index)=>{
+function timelineRow(cells,group,searchTerms,isToday){
+ return '<tr class="timeline-row" role="row" data-search-text="'+esc(searchTerms.filter(Boolean).join(" "))+'"'+(isToday?" data-today":"")+'>'+cells.map((content,index)=>{
   const label=timelineColumns(group)[index][0];
   return '<td role="cell" data-field="'+label.toLowerCase().replace(" ","-")+'"'+
    (!content||content==="—"?' data-empty':'')+'>'+
@@ -611,17 +611,18 @@ function entries(m,allReports){
   return '<span class="entry-status is-'+label.toLowerCase().replace(" ","-")+'">'+label+'</span>';
  };
  const removeIcon=r=>!editable(r)?"":'<button type="button" class="icon-edit icon-remove tertiary" data-action="remove-entry:'+esc(r.id)+'" aria-label="'+esc("Remove "+r.name)+'" title="Remove entry"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/></svg></button>';
+ const todayLabel=date=>date===today?'<span class="schedule-today">Today</span>':"";
  const scheduleCell=(r,date,posted=false,arrival="")=>{
   const repeat=repeatValue(r);
   const dateLabel=date?(posted?"Posted ":"")+date:"Add due date";
   const displayDate=date?paydayLabel(date)+(date.slice(0,4)!==month.slice(0,4)?" "+date.slice(0,4):""):"Add date";
   const repeatLabelText=repeatLabel(r,repeat);
   const unscheduled=!state.rules[r.rule]&&repeat!=="One time";
-  const contents='<span class="schedule-date">'+(date?'<time datetime="'+esc(date)+'" aria-label="'+esc(dateLabel)+'">'+esc(displayDate)+'</time>':esc(displayDate))+
+  const contents='<span class="schedule-date">'+(date?'<time datetime="'+esc(date)+'" aria-label="'+esc(dateLabel)+'">'+esc(displayDate)+'</time>'+todayLabel(date):esc(displayDate))+
    '</span><small>'+esc(repeat==="One time"?"One time":repeatLabelText)+
    (unscheduled?" · Not set":"")+'</small>'+(arrival?'<small>'+esc(arrival)+'</small>':"");
   const schedule=editable(r)?'<button type="button" class="inline-cell tertiary schedule-cell" data-action="schedule:'+esc(r.id)+
-   '" aria-label="'+esc("Edit schedule for "+r.name+": "+dateLabel+", "+repeatLabelText+(unscheduled?", not scheduled":""))+'">'+contents+'</button>':
+   '" aria-label="'+esc("Edit schedule for "+r.name+": "+dateLabel+(date===today?", today":"")+", "+repeatLabelText+(unscheduled?", not scheduled":""))+'">'+contents+'</button>':
    '<div class="schedule-cell schedule-readonly">'+contents+'</div>';
   return '<div class="schedule-stack">'+schedule+(r.autopay?'<small class="payment-method">Autopay</small>':"")+'</div>';
  };
@@ -668,7 +669,7 @@ function entries(m,allReports){
    noteCell(r),
    editable(r)?mobileClear+'<div class="entry-row-actions">'+editIcon(r)+removeIcon(r)+'</div>':""
   ],tx?"remittances":cc.toLowerCase(),[r.name,r.category,r.provider,cc,tx?"remittance":r.kind,
-   income?incomePerson(r):"",income?streamName(incomeSource(r)):""]);
+   income?incomePerson(r):"",income?streamName(incomeSource(r)):""],date===today);
  };
  const headers=group=>timelineColumns(group).map(([label,description])=>'<span class="entry-column-heading">'+label+
   entryHelp(label,label==="Cash left"&&closed?"This month is closed. Cash left shows the balance after each posted payment.":description)+'</span>');
@@ -745,12 +746,12 @@ function entries(m,allReports){
   const balance=(payment.actual?postedBalances[cc]:forecasts[cc].balances).get(id);
   return timelineRow([
    '<strong>'+esc(source.row.cardPlan.name)+' payment</strong>'+'<small>For '+esc(source.row.name)+'</small>',
-   movement("expense","Card payment out",true),'<div class="schedule-stack"><div class="schedule-cell schedule-readonly"><time class="schedule-date" datetime="'+esc(payment.date)+'">'+esc(paydayLabel(payment.date))+'</time></div></div>',cash(payment.amount,cc),
+   movement("expense","Card payment out",true),'<div class="schedule-stack"><div class="schedule-cell schedule-readonly"><time class="schedule-date" datetime="'+esc(payment.date)+'">'+esc(paydayLabel(payment.date))+'</time>'+todayLabel(payment.date)+'</div></div>',cash(payment.amount,cc),
    status(payment.actual?payment.amount:null,payment.date,payment.date,payment.amount),
    cashLeft(balance,cc,payment.actual),
    '<div class="payment-plan">'+(payment.actual?"Paid from cash":shortfall({id},cc)||"From cash")+
    (!closed&&!payment.actual?button("Record","record-card:"+source.row.id,"tertiary"):"")+'</div>',"—",""
-  ],cc.toLowerCase(),[source.row.cardPlan.name,"card payment",source.row.name,cc]);
+  ],cc.toLowerCase(),[source.row.cardPlan.name,"card payment",source.row.name,cc],payment.date===today);
  };
  return '<a href="#cash-flow-timeline" class="mobile-timeline-jump">Jump to cash flow</a><div class="movement-legend" role="group" aria-label="Entry type legend"><span class="movement-legend-title">Legend</span>'+movement("income","Income",false,"in")+movement("expense","Expense",false,"out")+movement("remittance","Remittance",false,"between currencies")+'</div><div class="entries-layout">'+income+'<section class="expenses-panel" id="cash-flow-timeline" aria-labelledby="cash-flow-heading" tabindex="-1" data-density="'+tableDensity.toLowerCase()+'"><div class="expenses-toolbar" id="expenses-toolbar"><div class="expenses-toolbar-box"><div class="split-head"><h2 id="cash-flow-heading">Cash flow timeline</h2>'+(m.closed?"":'<div class="actions">'+button("Add expense","add:expense","primary")+button("Add remittance","add:transfer")+button("Manage cards","cards","tertiary")+'</div>')+'</div>'+
  '<div class="entry-search" role="search" aria-label="Search this month’s entries"><div class="entry-search-field">'+
