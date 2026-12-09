@@ -113,7 +113,9 @@ export function mountPlanner(root, period, month, { makeDraft, today, savedPlan,
   let arrivalWasCustomized;
   const controls = Array.from(plan.querySelectorAll("input"));
   const snapshot = () => controls.map(input=>({value:input.value,checked:input.checked}));
-  function openPlanner() {
+  let returnFocus=launcher;
+  function openPlanner(event) {
+    returnFocus=event.currentTarget;
     editingSnapshot=snapshot();
     arrivalWasCustomized=arrivalCustomized;
     applied=false;
@@ -122,6 +124,7 @@ export function mountPlanner(root, period, month, { makeDraft, today, savedPlan,
     plan.elements.available.focus();
   }
   launcher.onclick=openPlanner;
+  for(const trigger of root.closest(".expenses-panel").querySelectorAll("[data-plan-remittance]"))trigger.onclick=openPlanner;
   container.querySelector("[data-cancel-plan]").onclick=()=>dialog.close();
   dialog.addEventListener("close",()=>{
     if (!applied && editingSnapshot) {
@@ -131,7 +134,7 @@ export function mountPlanner(root, period, month, { makeDraft, today, savedPlan,
       updatePlan();
       showQuotes(false);
     }
-    if(root.isConnected)launcher.focus();
+    if(returnFocus.isConnected&&!document.querySelector("dialog[open]"))returnFocus.focus({preventScroll:true});
   });
 
   function updatePlan() {

@@ -216,7 +216,14 @@
 }
 .transfer-item,
 .remittance-optional { padding-inline: var(--inline-edit-pad, .45rem); }
-.remittance-optional .tertiary { padding-inline: 0; }
+.remittance-optional {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+  margin-block-start: var(--space-1);
+}
+.remittance-optional[hidden] { display: none; }
+.remittance-optional .tertiary { padding-inline: 0; text-align: start; }
 .cash-left-value { display: inline-grid; }
 .cash-left-value small { color: var(--muted); white-space: normal; }
 
