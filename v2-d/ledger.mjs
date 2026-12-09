@@ -62,7 +62,7 @@ function movements(row, sourceMonth) {
 }
 
 function allMovements(state) {
-  return Object.entries(state.months).flatMap(([month, data]) => data.rows.flatMap(row => movements(row, month)));
+  return Object.entries(state.months).flatMap(([month, data]) => data.rows.flatMap(row => row.skipped ? [] : movements(row, month)));
 }
 
 export function reviewMonth(state, month) {

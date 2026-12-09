@@ -43,8 +43,10 @@ export function row(key, old={}){
 }
 export const cardPlan = r => r.kind === "expense" ? r.cardPlan : null;
 const validCardPlan = p => p == null || (typeof p.name === "string" && p.name.trim() && (p.appliesToPosted === undefined || typeof p.appliesToPosted === "boolean") && Number.isFinite(p.charge) && p.charge > 0 && (p.due === "" || dateOk(p.due)) && (p.posted === "" || (p.due && dateOk(p.posted))));
+export const canSkipRemittance=r=>r?.kind==="transfer"&&r.actual===null&&r.receivedActual===null&&r.feeActual===null&&
+ !r.actualDate&&!r.arrivalActual;
 const validPostingTrm=p=>p===undefined||(p&&dateOk(p.date)&&Number.isFinite(p.rate)&&p.rate>0);
-const validRow=r=>r&&validPostingTrm(r.postingTrm)&&(r.memo===undefined||(typeof r.memo==="string"&&r.memo.length<=noteLimit))&&validCardPlan(r.cardPlan)&&typeof r.id==="string"&&typeof r.name==="string"&&typeof r.category==="string"&&
+const validRow=r=>r&&(r.skipped===undefined||(r.skipped===true&&canSkipRemittance(r)))&&validPostingTrm(r.postingTrm)&&(r.memo===undefined||(typeof r.memo==="string"&&r.memo.length<=noteLimit))&&validCardPlan(r.cardPlan)&&typeof r.id==="string"&&typeof r.name==="string"&&typeof r.category==="string"&&
  ["income","expense","transfer"].includes(r.kind)&&currencies.includes(r.cc)&&
  ["plan","actual","received","receivedActual","fee","feeActual"].every(k=>number(r[k]))&&
  ["due","arrival","actualDate","arrivalActual"].every(k=>r[k]===""||dateOk(r[k]));
@@ -62,11 +64,14 @@ export function restore(data){
   for(const [key,m] of Object.entries(result.months))if(key!==last)for(const r of m.rows){delete result.rules[r.rule];r.rule=null;}
   return result;
  }
+ const validRemittancePlan=plan=>plan===undefined||(plan&&typeof plan==="object"&&
+  ["available","from","through","target","previewArrival","budget"].every(key=>typeof plan[key]==="string"&&plan[key].length<=64)&&
+  ["includeIncome","includeTransfers","arrivalCustomized"].every(key=>typeof plan[key]==="boolean"));
  const keyOk=k=>/^\d{4}-(0[1-9]|1[0-2])$/.test(k);
  if(data?.version!==2||!data.initial||!currencies.every(c=>number(data.initial[c]))||
   !data.months||!data.rules||!Array.isArray(data.scenarios)||
   !data.scenarios.every(s=>s&&typeof s.name==="string"&&["gross","withhold","benefits","retirement"].every(k=>number(s[k])))||
-  !Object.entries(data.months).every(([key,m])=>keyOk(key)&&m&&number(m.fx)&&Array.isArray(m.rows)&&m.rows.every(validRow)&&
+  !Object.entries(data.months).every(([key,m])=>keyOk(key)&&m&&validRemittancePlan(m.remittancePlan)&&number(m.fx)&&Array.isArray(m.rows)&&m.rows.every(validRow)&&
     (m.closed===null||currencies.every(c=>Number.isFinite(m.closed[c])))&&Array.isArray(m.allocations)&&m.allocations.every(a=>a&&typeof a.name==="string"&&currencies.includes(a.cc)&&Number.isFinite(a.amount)))||
   !Object.values(data.rules).every(r=>r&&schedules.slice(1).includes(r.frequency)&&dateOk(r.anchor)&&keyOk(r.from)&&validRow(r.template)))throw Error("Invalid backup");
  if(data.incomeStreams!==undefined&&(!Array.isArray(data.incomeStreams)||!data.incomeStreams.every(s=>s&&typeof s.name==="string"&&/^stream-[a-f0-9-]+$/i.test(s.id))))throw Error("Invalid income streams");
@@ -152,7 +157,7 @@ export function generated(rule,key,ruleId){
  const lag=t.kind==="transfer"&&t.arrival&&t.due?(Date.parse(t.arrival)-Date.parse(t.due)):0;
  return occurrences(rule,key).map(due=>applySchoolEstimate({...t,id:id(),rule:ruleId,due,
   arrival:new Date(Date.parse(due)+lag).toISOString().slice(0,10),
-  memo:undefined,postingTrm:undefined,cardPlan:null,actual:null,actualDate:"",arrivalActual:"",receivedActual:null,feeActual:null,source:"",marker:""},rule));
+  memo:undefined,skipped:undefined,postingTrm:undefined,cardPlan:null,actual:null,actualDate:"",arrivalActual:"",receivedActual:null,feeActual:null,source:"",marker:""},rule));
 }
 export function draftMonth(state,key){
  const prior=state.months[Object.keys(state.months).sort().at(-1)];
@@ -160,6 +165,7 @@ export function draftMonth(state,key){
   fx:prior?.fx??null,closed:null,sourceEnd:null,allocations:(prior?.allocations??[]).map(a=>({...a}))};
 }
 function legs(r){
+ if(r.skipped)return [];
  if(r.kind!=="transfer"){
   const expense={cc:r.cc,type:r.kind,plan:r.plan,actual:r.actual,due:r.due,posted:r.actualDate};
   const card=cardPlan(r);

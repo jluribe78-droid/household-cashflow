@@ -6,10 +6,10 @@ import { budgetSync } from "./sync-controller.mjs";
 import { defaultSchoolPay, schoolEstimatePrefix } from "./school-paycheck.mjs";
 import { entryForecast } from "./entry-forecast.mjs?preview=cash-left";
 import { copProjection } from "./remittance-planner.mjs?preview=cop-funding-range";
-import { plannerMarkup, mountPlanner } from "./remittance-ui.mjs?preview=planner-dialog";
+import { plannerMarkup, mountPlanner } from "./remittance-ui.mjs?preview=skip-remittance";
 import { getReferenceRate, trmDay, trmSource } from "./reference-rate.mjs";
-import {validatePostingChange, reviewMonth, monthCsv} from "./ledger.mjs?preview=coverage-correction";
-import {blank,row,id,restore,report,draftMonth,nextMonth,netEstimate,applyScenario,schedules,currencies,generated,occurrences,incomeGroups,incomeSource,incomeSources,incomePerson,markerCadence,seedSpouseForecast,backupPaycheckEstimate,refreshSchoolEstimates,usesSchoolCalendar} from "./model.mjs?preview=posting-trm";
+import {validatePostingChange, reviewMonth, monthCsv} from "./ledger.mjs?preview=skip-remittance";
+import {blank,row,id,restore,report,canSkipRemittance,draftMonth,nextMonth,netEstimate,applyScenario,schedules,currencies,generated,occurrences,incomeGroups,incomeSource,incomeSources,incomePerson,markerCadence,seedSpouseForecast,backupPaycheckEstimate,refreshSchoolEstimates,usesSchoolCalendar} from "./model.mjs?preview=skip-remittance";
 const $=id=>document.getElementById(id);
 const shortfallDemo=new URLSearchParams(location.search).get("demo")==="shortfall";
 const key="household-budget-v2-option-d";
@@ -62,7 +62,6 @@ const byPayday=(a,b)=>a.due.localeCompare(b.due);
 const localDay=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");};
 const entryAnchor=()=>["#cash-flow-timeline","#expenses-usd","#expenses-cop","#expenses-remittances"].includes(location.hash)?location.hash.slice(1):"";
 let referenceRate=null, referenceRequest=null, referenceChecked=0, referenceDay="";
-const remittancePlans=new Map();
 const postingTrmRequests=new Map();
 const postingTrmRates=new Map();
 const postingTrmRetries=new Map();
@@ -195,7 +194,7 @@ function setupSync(){
   replaceBudget:budget=>{
    const next=restore(budget);
    try{localStorage.setItem(key,JSON.stringify(next));}catch{return false;}
-   state=next;remittancePlans.clear();selected=[];
+   state=next;selected=[];
    if(!state.months[month])month=keys()[0];
    render();
    return true;
@@ -382,8 +381,12 @@ function render(){
  const planner=$("remittance-planner");
  if(planner)mountPlanner(planner,summary.COP,month,{
   today:localDay(),
-  savedPlan:remittancePlans.get(month),
-  rememberPlan:plan=>remittancePlans.set(month,plan),
+  savedPlan:m.remittancePlan,
+  unsentTransfers:m.rows.filter(r=>!r.skipped&&canSkipRemittance(r)).length,
+  rememberPlan:plan=>{
+   m.remittancePlan=plan;
+   if(save())void sync?.reconcile();
+  },
   makeDraft:(draft,concerns)=>entry({...draft,note:concerns.join(" · ")},"transfer",true)
  });
  const toolbar=$("expenses-toolbar");
@@ -721,11 +724,14 @@ function entries(m,allReports){
    movement(color,tx?"Remittance from USD to COP":income?"Income":"Expense",true),
    scheduleCell(r,date,(outgoing??fee??incoming)?.actual,arrivalLabel),
    mainAmount+transferAmounts+estimate+lockedTrm,
-   '<div class="cleared-stack">'+(tx?transferStatus:status(outgoing?.actual?outgoing.amount:null,r.actualDate,income?"":r.due,outgoing?.amount)+desktopClear(outgoingClear))+'</div>',
+   '<div class="cleared-stack">'+(tx?transferStatus+
+    (editable(r)&&canSkipRemittance(r)?desktopClear(button("Skip this transfer","skip-transfer:"+r.id,"tertiary")):""):status(outgoing?.actual?outgoing.amount:null,r.actualDate,income?"":r.due,outgoing?.amount)+desktopClear(outgoingClear))+'</div>',
    tx?[movements.USD?after(r,"USD"):"",movements.COP?after(r,"COP"):""].filter(Boolean).join("<br>"):after(r,cc),
    ...(!tx?[income?"—":paymentPlan(r,cc,outgoing)]:[]),
    noteCell(r),
-   editable(r)?mobileClear+'<div class="entry-row-actions">'+editIcon(r)+removeIcon(r)+'</div>':""
+   editable(r)?mobileClear+(tx&&canSkipRemittance(r)?
+    '<div class="timeline-mobile-clear">'+button("Skip this transfer","skip-transfer:"+r.id,"tertiary")+'</div>':"")+
+    '<div class="entry-row-actions">'+editIcon(r)+removeIcon(r)+'</div>':""
   ],tx?"remittances":cc.toLowerCase(),[r.name,r.category,r.provider,cc,tx?"remittance":r.kind,
    income?incomePerson(r):"",income?streamName(incomeSource(r)):""],date===today);
  };
@@ -792,6 +798,7 @@ function entries(m,allReports){
  };
  const monthEnd=month+"-"+new Date(+month.slice(0,4),+month.slice(5),0).getDate();
  const projection=copProjection(allReports[month].COP,{start:month+"-01",end:monthEnd});
+ const unsentTransfers=m.rows.filter(r=>!r.skipped&&canSkipRemittance(r)).length;
  const [copExpenses,missingCopExpenses]=copExpenseSubtotal(current.COP,closed);
  const expenseDefault=copExpenses>0&&!missingCopExpenses?
   '<div class="remittance-plan-summary"><div><strong>Colombia expense subtotal</strong><p>'+cash(copExpenses,"COP")+
@@ -799,6 +806,15 @@ function entries(m,allReports){
   button("Use expense subtotal","subtotal-transfer")+'</div>':"";
 
 
+ const skippedTransfer=r=>timelineRow([
+  "<strong>"+esc(r.name)+"</strong>",
+  movement("remittance","Remittance from USD to COP",true),
+  r.due?paydayLabel(r.due):"—",
+  "—",
+  '<span class="entry-status is-pending">Skipped</span>',
+  "—","—",
+  closed?"":button("Restore transfer","restore-transfer:"+r.id,"tertiary")
+ ],"remittances",[r.name,"remittance","skipped"]);
  const renderCardPayment=(id,payment,cc)=>{
   const source=records.get(id.slice(0,-5));
   const balance=(payment.actual?postedBalances[cc]:forecasts[cc].balances).get(id);
@@ -827,12 +843,13 @@ function entries(m,allReports){
    const payment=movements.find(item=>item.type==="card-payment");
    return payment&&records.has(id.slice(0,-5))?[{movements:{[cc]:[payment]},markup:renderCardPayment(id,payment,cc)}]:[];
   }):[];
-  const rows=[...entries,...paymentRows].sort(byDate).map(record=>record.markup??renderRow(record)).join("");
+  const rows=[...entries,...paymentRows].sort(byDate).map(record=>record.markup??renderRow(record)).join("")+
+   (group==="remittances"?m.rows.filter(r=>r.skipped).map(skippedTransfer).join(""):"");
   const tableLabel={usd:"United States cash flow timeline",cop:"Colombia cash flow timeline",remittances:"Remittances table"}[group];
   return '<div class="entry-group" data-entry-group="'+group+'"><h3 id="expenses-'+group+'" tabindex="-1">'+title+'</h3>'+
    (!closed&&group!=="remittances"&&forecasts[group.toUpperCase()].incomplete?'<p class="muted cop-expense-reference">Upcoming balances are estimates. Undated entries are excluded from the timeline. Missing amounts can leave later balances blank.</p>':"")+
   (group==="cop"&&rows&&!closed?'<p class="muted cop-expense-reference" id="cop-expense-reference"></p>':"")+
-   (group==="remittances"&&!m.closed?expenseDefault+plannerMarkup(projection):"")+
+   (group==="remittances"&&!m.closed?plannerMarkup(projection,unsentTransfers)+expenseDefault:"")+
    (rows||forecasts[cc]?table(headers(group),rows||'<tr><td colspan="9">No entries in this currency.</td></tr>',
     "entries-table",tableLabel,entrySubtotal(group,entries,current[cc],closed)):'<p class="muted">No entries in this group.</p>')+'</div>';
  }).join("")+monthExpenseTotals(allReports[month])+'</section></div>';
@@ -869,7 +886,7 @@ function editStream(trigger){
 }
 const inlineDates=["due","actualDate","arrival","arrivalActual"];
 function clearAction(r,side=""){
- if(state.months[month].closed||(side==="COP"?r.receivedActual!==null&&r.arrivalActual:r.actual!==null&&r.actualDate))return "";
+ if(r.skipped||state.months[month].closed||(side==="COP"?r.receivedActual!==null&&r.arrivalActual:r.actual!==null&&r.actualDate))return "";
  const label=side?"Clear "+side:"Mark as cleared";
  return '<button type="button" class="quick-clear" data-action="clear:'+esc(r.id)+':'+side+'" aria-label="'+esc(label+" for "+r.name)+'"><span aria-hidden="true">✓</span> '+label+'</button>';
 }
@@ -888,7 +905,7 @@ function removal(r){
 function clearEntry(r,side){
  const m=state.months[month];
  const isCOP=side==="COP", isSend=side==="USD";
- if(!r||m.closed||(isCOP?r.receivedActual!==null&&r.arrivalActual:r.actual!==null&&r.actualDate))return;
+ if(!r||r.skipped||m.closed||(isCOP?r.receivedActual!==null&&r.arrivalActual:r.actual!==null&&r.actualDate))return;
  const cc=side||r.cc, expected=isCOP?r.arrival:r.due, today=localDay();
  const date=isCOP?r.arrivalActual:r.actualDate;
  const draft=date||(expected&&expected<=today?expected:"");
@@ -923,7 +940,7 @@ function updateRepeat(start,edited,frequency){
  if(edited.kind==="expense")edited.cadenceChoice=frequency;
  for(const k of keys().filter(k=>k>=start&&!state.months[k].closed)){
   const keep=state.months[k].rows.filter(x=>x.rule!==ruleKey||x.id===edited.id||
-   (k===start&&x.due<edited.due)||x.actual!==null||x.receivedActual!==null||x.feeActual!==null);
+   (k===start&&x.due<edited.due)||x.actual!==null||x.receivedActual!==null||x.feeActual!==null||x.skipped);
   const added=edited.rule?generated(state.rules[ruleKey],k,ruleKey).filter(x=>!sameEntry(x,edited)&&!keep.some(y=>sameEntry(x,y))):[];
   state.months[k].rows=[...keep,...added];
  }
@@ -1178,6 +1195,18 @@ function entry(old={},kind=old.kind,quotedDraft=false,focusPayment=false){
 }
 function action(raw){
  const [a,arg,side,ruleId]=raw.split(":"), m=state.months[month];
+ if((a==="skip-transfer"||a==="restore-transfer")&&m&&!m.closed){
+  const r=m.rows.find(item=>item.id===arg);
+  if(!canSkipRemittance(r))return;
+  const skipping=a==="skip-transfer";
+  if(skipping)r.skipped=true;
+  else delete r.skipped;
+  update();
+  const nextAction=(skipping?"restore-transfer:":"skip-transfer:")+arg;
+  [...document.querySelectorAll("[data-action]")].find(control=>control.dataset.action===nextAction&&control.getClientRects().length)
+   ?.focus({preventScroll:true});
+  return;
+ }
  if(a==="remove-entry"&&m&&!m.closed){
   const r=m.rows.find(item=>item.id===arg);
   if(!r)return;
@@ -1544,7 +1573,7 @@ $("file").onchange=async e=>{
  const f=e.target.files[0];e.target.value="";if(!f)return;
  try{const next=restore(JSON.parse(await f.text()));
   if(keys().length&&!confirm("Replace this budget? If sync is active, the replacement also syncs. Export a backup first if you need the current version."))return;
-  state=next;remittancePlans.clear();seedSpouseForecast(state);refreshSchoolEstimates(state);month=keys()[0];tab="Overview";selected=[];
+  state=next;seedSpouseForecast(state);refreshSchoolEstimates(state);month=keys()[0];tab="Overview";selected=[];
   if(update())notify("Backup imported","Your budget is ready to use.","success");
  }catch{notify("Backup could not be read","Choose a Household Budget JSON export.");}
 };
