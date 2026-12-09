@@ -438,7 +438,7 @@ const entryColumns=[
  ["Amount","Edit the amount when you receive the bill. A posted entry shows the confirmed amount."],
  ["Status","Mark an entry as cleared once it posts."],
  ["Cash left","Cleared uses posted activity. Projected includes upcoming bills and deposits through this entry. Same-day expected deposits count after bills. A negative projection shows how much cash you still need."],
- ["Coverage","Shows whether expected cash covers this bill. Selecting a card offsets the selected bill in the forecast."],
+ ["Coverage","Shows the payment method and whether expected cash covers the bill. Use Edit payment to choose cash or a card before the expense clears."],
  ["Notes","Add a note for this occurrence. Formatting and notes sync with your budget."],
  ["Actions","Edit the entry or open the confirmation to remove it."]
 ];
@@ -584,25 +584,23 @@ function entries(m,allReports){
   return !closed&&point?.amountNeeded>0?'<span class="funding-needed"><span aria-hidden="true">!</span> '+'Short '+cash(point.amountNeeded,cc).replace(' '+cc,'')+'</span>':"";
  };
  const paymentPlan=(r,cc,outgoing)=>{
+  const posted=outgoing?.actual;
   const value=forecasts[cc].balances.get(r.id)?.value;
-  const warning=outgoing?.actual?"":shortfall(r,cc);
-  if(r.cardPlan&&!r.cardPlan.due&&!outgoing?.actual&&!closed){
-   const charge=Math.min(r.cardPlan.charge,outgoing?.amount??0);
-   return '<div class="payment-plan"><strong>'+esc(r.cardPlan.name)+'</strong><small>'+cash(charge,cc)+' on card</small>'+
-    (value<0?'<span class="funding-needed">Short '+cash(-value,cc).replace(' '+cc,'')+'</span>':"")+
-    (editable(r)?button("Change card","cover-card:"+r.id,"tertiary"):"")+'</div>';
+  const warning=posted?"":shortfall(r,cc);
+  const actionLabel=r.cardPlan?"Change card":value<0?"Use card":"Edit payment";
+  const edit=editable(r)&&!posted&&r.actual===null?
+   button(actionLabel,"cover-card:"+r.id,"tertiary"):"";
+  if(r.cardPlan){
+   const card=r.cardPlan;
+   const charge=Math.min(card.charge,outgoing?.amount??card.charge);
+   const remainder=Math.max(0,(outgoing?.amount??charge)-charge);
+   const shortage=!posted&&!closed&&value<0?'<span class="funding-needed">Short '+cash(-value,cc).replace(' '+cc,'')+'</span>':"";
+   const detail=posted&&!card.due?"Planned card":cash(charge,cc)+" on card"+(remainder?" · "+cash(remainder,cc)+" from cash":"");
+   return '<div class="payment-plan">'+shortage+'<strong>'+esc(card.name)+'</strong><small>'+detail+'</small>'+
+    (card.due?'<small>'+(card.posted?"Paid ":"Pay ")+paydayLabel(card.posted||card.due)+'</small>':"")+edit+'</div>';
   }
-  if(r.cardPlan?.due){
-   const remainder=Math.max(0,(outgoing?.amount??r.cardPlan.charge)-r.cardPlan.charge);
-   return '<div class="payment-plan">'+warning+'<strong>'+esc(r.cardPlan.name)+'</strong>'+
-    '<small>'+cash(r.cardPlan.charge,cc)+' on card'+(remainder?' · '+cash(remainder,cc)+' from cash':'')+'</small>'+
-    '<small>'+(r.cardPlan.posted?'Paid ':'Pay ')+paydayLabel(r.cardPlan.posted||r.cardPlan.due)+'</small></div>';
-  }
-  if(closed||outgoing?.actual)return "—";
-  if(value==null)return '<span class="muted">Unknown</span>';
-  if(value>=0)return '<span class="muted">Cash covers</span>';
-  return '<div class="payment-plan">'+(warning||'<span class="muted">Cash short</span>')+
-   (editable(r)?button("Use card","cover-card:"+r.id,"tertiary"):"")+'</div>';
+  const coverage=posted||closed?"Cash":value==null?"Cash coverage unknown":value>=0?"Cash covers":"Cash short";
+  return '<div class="payment-plan">'+(warning||'<span class="muted">'+coverage+'</span>')+edit+'</div>';
  };
  const editIcon=r=>!editable(r)?"":'<button type="button" class="icon-edit tertiary" data-action="edit:'+esc(r.id)+'" aria-label="'+esc("Edit "+r.name)+'" title="Edit entry"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.5 5.5 4 4M4 20l4.8-.9L20 7.9a2.8 2.8 0 0 0-4-4L4.9 15.1 4 20Z"/></svg></button>';
  const today=localDay();
@@ -963,7 +961,7 @@ function scenarios(m,summary){
  '<p>Current USD closing <strong>'+cash(summary.USD.ending,"USD")+'</strong> · Lowest dated balance <strong>'+cash(summary.USD.low,"USD")+'</strong></p>'+
  table(["Scenario","Annual gross","Monthly take-home","Preview closing","Preview lowest dated",""],rows)+'</section>';
 }
-function entry(old={},kind=old.kind,quotedDraft=false){
+function entry(old={},kind=old.kind,quotedDraft=false,focusPayment=false){
  const r={...row(month,{kind}),...old};
  const recurring=state.rules[r.rule];
  const initialRepeat=recurring?.frequency??(old.id?repeatValue(r):r.kind==="expense"?"Monthly":"One time");
@@ -972,6 +970,9 @@ function entry(old={},kind=old.kind,quotedDraft=false){
  const cc=tx?"USD":r.cc;
  const chosenStream=old.id?incomeSource(r):"";
  const archived=archivedSources();
+ const expense=r.kind==="expense";
+ const canEditPayment=expense&&r.actual===null&&!r.cardPlan?.posted;
+ const cards=canEditPayment?[...new Set([...cardNames(),...(r.cardPlan?[r.cardPlan.name]:[])])]:[];
  let newMember="";
  form(title,'<fieldset class="form-section"><legend>Entry details</legend><div class="fields">'+input("Name","name",r.name,"text","required")+
  (!tx?select("Currency","cc",currencies,cc):"")+(r.kind==="income"?
@@ -989,6 +990,12 @@ function entry(old={},kind=old.kind,quotedDraft=false){
  (old.id?select("Apply changes to","scope",["This occurrence","This and future occurrences"],"This occurrence"):"")+
  (r.kind==="expense"?'<label class="full autopay-field"><span><input type="checkbox" name="autopay" '+(r.autopay?"checked":"")+'> Autopay</span><small>Marks an automatic payment. Clear it once it posts.</small></label>':"")+
  '</div><p class="form-hint">A date puts the entry on the timeline. A repeat schedule also creates future occurrences.</p></fieldset>'+
+ (expense?'<fieldset class="form-section"><legend>Coverage</legend><div class="fields">'+
+  (canEditPayment?select("Pay with","paymentCard",["Cash",...cards],r.cardPlan?.name??"Cash"):
+   '<p class="full"><strong>Pay with</strong> · '+esc(r.cardPlan?.name??"Cash")+'</p>')+
+  '</div><p class="form-hint">'+(canEditPayment?(cards.length?
+   "A card shifts its share of this expense out of projected cash. Payment choices apply to this occurrence.":
+   "Add a card nickname in Manage cards to choose a card here."):"Payment choice is fixed after posting.")+'</p></fieldset>':"")+
  '<fieldset class="form-section"><legend>Cleared amounts</legend><div class="fields">'+
  number(tx?"Actual USD sent":"Cleared amount","actual",r.actual,'min="0"')+
  input(tx?"Actual send date":"Posted date","actualDate",r.actualDate,"date")+
@@ -1010,6 +1017,18 @@ function entry(old={},kind=old.kind,quotedDraft=false){
  }
  if(!edited.name)throw Error("Enter an entry name.");
  for(const k of ["plan","actual","received","receivedActual","fee","feeActual"])edited[k]=n(d,k);
+ if(canEditPayment){
+  const card=d.get("paymentCard");
+  const existing=r.cardPlan;
+  const amount=edited.actual??edited.plan;
+  if(card==="Cash")edited.cardPlan=null;
+  else if(card!==existing?.name||edited.plan!==r.plan||edited.actual!==r.actual){
+   if(!cards.includes(card)||!(amount>0))throw Error("Enter a positive expense amount to use a card.");
+   edited.cardPlan=existing?
+    {...existing,name:card,charge:Math.min(existing.charge,amount)}:
+    {name:card,charge:amount,due:"",posted:""};
+  }
+ }
  if(edited.plan!==r.plan&&estimatedPaycheck(r))edited.note="";
  if(tx){
   edited.provider=d.get("provider")==="Unspecified"?"":d.get("provider");
@@ -1030,6 +1049,7 @@ function entry(old={},kind=old.kind,quotedDraft=false){
  if(schoolEstimated(edited))refreshSchoolEstimates(state);
  if(newMember&&edited.incomeOwner===newMember)(state.householdMembers??=[]).push(newMember);
  },"Save",old.id?removal(r):null);
+ if(focusPayment)$("dialog").querySelector('[name="paymentCard"]')?.focus();
  if(quotedDraft){
   const fields=$("dialog").querySelector("form").elements;
   const showTotal=()=>{
@@ -1190,25 +1210,7 @@ function action(raw){
  }
  if(a==="cover-card"&&m&&!m.closed){
   const r=m.rows.find(row=>row.id===arg);
-  if(!r||r.kind!=="expense"||r.actual!==null||r.cardPlan?.due)return;
-  const existing=r.cardPlan;
-  const cashOnlyRows=m.rows.map(row=>row.id===r.id?{...row,cardPlan:null}:row);
-  const cashOnly={...state,months:{...state.months,[month]:{...m,rows:cashOnlyRows}}};
-  const short=entryForecast(report(cashOnly)[month][r.cc]).balances.get(r.id)?.amountNeeded??0;
-  const digits=r.cc==="COP"?1:100;
-  const charge=Math.round(Math.min(r.plan??0,short)*digits)/digits;
-  if(!existing&&!charge)return;
-  const cards=[...new Set([...cardNames(),...(existing?[existing.name]:[])])];
-  if(!cards.length){action("cards");return;}
-  form("Cover with a card",'<p><strong>'+esc(r.name)+'</strong> · '+cash(charge,r.cc)+'</p>'+
-   '<label>Credit card<select name="card"><option value="">'+(existing?"Cash only":"Choose a card")+'</option>'+
-   options(cards,existing?.name)+'</select></label>'+
-   '<p class="form-hint">This updates Cash left for planning.</p>',d=>{
-   const name=d.get("card");
-   if(!name&&!existing)throw Error("Choose a credit card.");
-   if(name&&!charge)throw Error("Cash now covers this bill. Select Cash only to remove the card.");
-   r.cardPlan=name?{name,charge,due:"",posted:""}:null;
-  },"Save");
+  if(r?.kind==="expense"&&r.actual===null)entry(r,"expense",false,true);
   return;
  }
  if(a.startsWith("record-card:")){
