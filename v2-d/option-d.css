@@ -559,7 +559,7 @@
   .timeline-row[data-agenda-date] .entry-row-actions { margin-inline-start: auto; gap: 0; }
   .timeline-row[data-agenda-date] .entry-row-actions + .agenda-details { margin-inline-start: 0; }
   .agenda-details[aria-expanded="true"] { background: var(--soft); }
-  .agenda-details[aria-expanded="true"] svg { transform: rotate(90deg); }
+  .agenda-details[aria-expanded="true"] svg { transform: rotate(180deg); }
   .timeline-row[data-agenda-date] [data-action^="cover-card:"] { min-height: 44px; }
 }
 
