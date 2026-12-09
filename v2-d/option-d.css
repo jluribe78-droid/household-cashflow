@@ -465,3 +465,128 @@
   .app-header .backup-action { gap: .25rem; }
   .app-header .backup-label-detail { display: none; }
 }
+
+/* Reserve saturated colors for actions and states that need attention. */
+:root {
+  --ink: #172635;
+  --muted: #4b5d72;
+  --bg: #f5f7fa;
+  --expense: #a32932;
+}
+.app-header .brand-title strong { font-weight: 750; letter-spacing: -.02em; }
+.expenses-panel .entries-table { --row-stripe: #f7f7f7; }
+.expenses-panel .entries-table thead th { background: #eef2f7; }
+.entries-table .timeline-row:focus { outline: 2px solid var(--focus-color); outline-offset: -2px; }
+.entries-table .timeline-row :is(.expense-tone, .remittance-tone, .income-tone) { color: var(--ink); }
+.entries-table .timeline-row [data-field="amount"] .inline-cell :is(.expense-tone,.remittance-tone,.income-tone) {
+  font-weight: 550;
+}
+.entries-table .timeline-row [data-field="amount"] :is(.expense-tone,.remittance-tone,.income-tone),
+.cash-left-value > span { white-space: nowrap; }
+.cash-left-value > span { font-weight: 700; }
+.entries-layout .entry-status:is(.is-cleared,.is-pending) { background: #edf1f5; color: #35495e; }
+.entry-status.is-covered { background: #e4f2ed; color: #145d42; }
+.entry-status.is-review { background: #fff0d6; color: #70440e; }
+.schedule-today { padding: .1rem .35rem; border-radius: .25rem; background: #e8effa; }
+.overview-balances dt small { display: block; font-size: inherit; }
+.overview-alert a { display: inline-grid; gap: var(--space-1); color: inherit; }
+.overview-alert a small { font-size: inherit; }
+.agenda-date, .agenda-details { display: none; }
+
+@media (max-width: 640px), (max-width: 960px) and (pointer: coarse) {
+  .expenses-panel .entries-table .timeline-row[data-agenda-date] {
+    grid-template-columns: minmax(0,1fr) minmax(7.5rem,auto);
+    column-gap: var(--space-2);
+    align-items: first baseline;
+    margin: 0;
+    border: 0;
+    border-block-end: 1px solid var(--line);
+    border-radius: 0;
+    background: var(--surface);
+    padding-inline: var(--space-2);
+  }
+  .expenses-panel .entries-table .timeline-row[data-agenda-start] { border-block-start: 1px solid var(--line); }
+  .timeline-row[data-agenda-start] .agenda-date {
+    display: block;
+    margin-block-end: var(--space-1);
+    font-size: var(--type-small);
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .timeline-row[data-today] .agenda-date { color: var(--accent-dark); }
+  .expenses-panel .entries-table tbody .timeline-row[data-agenda-date] > [data-field="item"] { grid-area: 1 / 1; overflow-wrap: anywhere; }
+  .expenses-panel .entries-table tbody .timeline-row[data-agenda-date] > [data-field="amount"] { grid-area: 1 / 2; }
+  .expenses-panel .entries-table tbody .timeline-row[data-agenda-date] > [data-field="status"] { grid-area: 2 / 1; }
+  .expenses-panel .entries-table tbody .timeline-row[data-agenda-date] > [data-field="cash-left"] { grid-area: 2 / 2; }
+  .expenses-panel .entries-table tbody .timeline-row[data-agenda-date][data-agenda-start] > [data-field="amount"] {
+    align-self: start;
+    padding-block-start: calc(1.5 * var(--type-small) + var(--space-1));
+  }
+  .expenses-panel .entries-table tbody .timeline-row[data-agenda-date] > [data-field="actions"] {
+    grid-row: 3;
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0 var(--space-1);
+    padding: 0;
+    border: 0;
+  }
+  .expenses-panel .entries-table tbody .timeline-row[data-agenda-date]:not([data-agenda-expanded]) >
+    :is([data-field="schedule"],[data-field="type"],[data-field="notes"],[data-field="coverage"]:not([data-coverage-attention])),
+  .timeline-row[data-agenda-date]:not([data-agenda-expanded]) .entry-row-actions,
+  .timeline-row[data-agenda-date]:not([data-agenda-expanded]) :is([data-field="item"],[data-field="amount"]) > small,
+  .timeline-row[data-agenda-date] [data-field="amount"] > .mobile-field-label,
+  .timeline-row[data-agenda-date] [data-field="status"] > .mobile-field-label {
+    display: none;
+  }
+  .timeline-row[data-agenda-date] .cash-left-value small { text-align: end; }
+  .timeline-row[data-agenda-date] .agenda-details { display: inline-flex; align-items: center; min-height: 44px; }
+  .timeline-row[data-agenda-date] [data-field="coverage"] { grid-row: 4; }
+  .timeline-row[data-agenda-date][data-agenda-expanded] [data-field="notes"] { grid-column: 1 / -1; }
+  .timeline-row[data-agenda-date] [data-action^="cover-card:"] { min-height: 44px; }
+}
+
+@media (max-width: 360px) {
+  .timeline-row[data-agenda-date] :is([data-field="amount"],[data-field="cash-left"]) { font-size: var(--type-small); }
+}
+
+.planner-estimate {
+  margin: var(--space-3) 0 0;
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid var(--line);
+}
+.planner-estimate > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+}
+.planner-estimate dt { color: var(--muted); }
+.planner-estimate dd { margin: 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+
+.app-header .brand-logo {
+  block-size: 2rem;
+  inline-size: 2rem;
+  padding: var(--space-1);
+  border-radius: var(--control-radius);
+  background: #233b59;
+}
+.expenses-panel [data-field="type"] .expense-tone .movement-icon { background: var(--muted); }
+.app-header :is(button,a):focus-visible { outline-color: #adcfff; }
+
+@media (max-width: 640px), (max-width: 960px) and (pointer: coarse) {
+  .expenses-panel .entries-table tbody .timeline-row[data-agenda-date] > [data-field="actions"]:not([data-empty]) {
+    padding: 0;
+    border: 0;
+  }
+  .timeline-row[data-agenda-date] .agenda-details { margin-inline-start: auto; }
+  .timeline-row[data-agenda-date] .timeline-mobile-clear { order: -1; }
+  .timeline-row[data-agenda-date] .entry-row-actions { margin-inline-start: 0; }
+  .timeline-row[data-agenda-date] [data-coverage-attention] .payment-plan { align-items: baseline; }
+  .timeline-row[data-agenda-date] [data-coverage-attention] .mobile-field-label { display: none; }
+  .planner-main-fields > :first-child { grid-column: 1 / -1; }
+  .planner-dialog-actions { justify-content: start; }
+  .planner-dialog-actions > [data-use-plan] { inline-size: 100%; }
+}

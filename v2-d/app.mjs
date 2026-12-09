@@ -6,7 +6,7 @@ import { budgetSync } from "./sync-controller.mjs";
 import { defaultSchoolPay, schoolEstimatePrefix } from "./school-paycheck.mjs";
 import { entryForecast } from "./entry-forecast.mjs?preview=cash-rules";
 import { copProjection, copCoverageWithoutNewFunds } from "./remittance-planner.mjs?preview=cash-rules";
-import { plannerMarkup, mountPlanner } from "./remittance-ui.mjs?preview=monthly-funding-decision";
+import { plannerMarkup, mountPlanner } from "./remittance-ui.mjs?preview=visual-refresh";
 import { getReferenceRate, trmDay, trmSource } from "./reference-rate.mjs";
 import {validatePostingChange, reviewMonth, monthCsv} from "./ledger.mjs?preview=remittance-forecast-choice";
 import {blank,row,id,restore,report,canSkipRemittance,draftMonth,nextMonth,netEstimate,applyScenario,schedules,currencies,generated,occurrences,incomeGroups,incomeSource,incomeSources,incomePerson,markerCadence,seedSpouseForecast,backupPaycheckEstimate,refreshSchoolEstimates,usesSchoolCalendar} from "./model.mjs?preview=monthly-funding-decision";
@@ -491,22 +491,28 @@ function incomeCalendar(summary,heading="h3"){
 }
 function overview(m,summary){
  const available=(value,c)=>value===null?"Unknown":cash(value,c);
- const forecasts=Object.fromEntries(currencies.map(c=>[c,entryForecast(summary[c])]));
+ const forecasts=Object.fromEntries(currencies.map(c=>[c,entryForecast(summary[c],c)]));
  const warningFor=c=>{
   const figures=summary[c], forecast=forecasts[c];
   if(m.closed)return "";
   if(figures.opening===null)return '<p class="overview-note">Opening balance needed to calculate cash left.</p>';
-  const first=[...forecast.balances.values()].find(point=>point.amountNeeded>0);
-  if(first)return '<p class="overview-alert"><span aria-hidden="true">!</span><strong>'+cash(first.amountNeeded,c)+
-   ' needed by '+paydayLabel(first.date)+'</strong></p>';
+  const first=[...forecast.balances].find(([,point])=>point.amountNeeded>0);
+  if(first){
+   const [id,point]=first;
+   const movement=forecast.entries.get(id)?.find(event=>event.date===point.date&&!event.fee)??forecast.entries.get(id)?.[0];
+   return '<p class="overview-alert"><span aria-hidden="true">!</span><a href="#expenses-'+c.toLowerCase()+
+    '" data-overview-entry data-overview-row="'+esc(id)+'"><strong>First shortfall · '+cash(-point.amountNeeded,c)+
+    ' on '+paydayLabel(point.date)+'</strong>'+(movement?'<small>'+esc(movement.name)+'</small>':"")+'</a></p>';
+  }
   return "";
  };
+ const balanceDate=[localDay(),month+"-"+new Date(+month.slice(0,4),+month.slice(5),0).getDate()].sort()[0];
  const cards=currencies.map(c=>{
   const figures=summary[c], incomplete=figures.unknown||figures.unscheduled;
   return '<article class="card overview-currency"><div class="split-head"><h3>'+countryHeading(c)+'</h3>'+
    '<a href="#expenses-'+c.toLowerCase()+'" data-overview-entry>'+c+' entries</a></div>'+
    '<dl class="overview-balances">'+
-    '<div><dt>Cleared balance</dt><dd class="'+(figures.cleared===null?"muted":"")+'">'+available(figures.cleared,c)+'</dd></div>'+
+    '<div><dt>Cleared balance'+(!m.closed&&balanceDate.startsWith(month)?' <small>as of '+paydayLabel(balanceDate)+'</small>':"")+'</dt><dd class="'+(figures.cleared===null?"muted":"")+'">'+available(figures.cleared,c)+'</dd></div>'+
     '<div><dt>'+(m.closed?"Confirmed closing":"Projected closing")+'</dt><dd class="'+(figures.ending===null?"muted":!m.closed&&figures.ending<0?"forecast-negative":"")+'">'+available(figures.ending,c)+'</dd></div>'+
    '</dl>'+warningFor(c)+
    (!m.closed&&incomplete?'<p class="overview-note">Some amounts or dates are missing. Review entries before relying on the projection.</p>':"")+
@@ -548,7 +554,8 @@ function overview(m,summary){
   return '<details class="overview-timeline"><summary>'+c+' cash timeline</summary>'+
    (rows?table(["Date","Movement",m.closed?"Cleared end of day":"Projected end of day"],rows,"overview-timeline-table",c+" daily cash timeline"):'<p class="muted">No dated movements this month.</p>')+'</details>';
  }).join("");
- return '<div class="overview-layout"><section class="overview-section">'+incomeCalendar(summary,"h2")+'</section><div class="overview-section"><h2>Cash by currency</h2><div class="cards overview-cards">'+cards+'</div></div>'+
+ return '<div class="overview-layout"><div class="overview-section"><h2>Cash by currency</h2><div class="cards overview-cards">'+cards+'</div></div>'+
+  '<section class="overview-section">'+incomeCalendar(summary,"h2")+'</section>'+
   '<section class="overview-section"><div class="split-head"><h2>Upcoming bills</h2><a href="#expenses-usd" data-overview-entry>Open expense entries</a></div>'+
   (m.closed?'<p class="muted">This month is closed.</p>':nextBills?'<ul class="overview-bills">'+nextBills+'</ul>':'<p class="muted">No dated unpaid bills this month.</p>')+'</section>'+
   '<section class="overview-section"><div class="split-head"><h2>Monthly activity</h2><a href="#expenses-remittances" data-overview-entry>Open remittances</a></div>'+
@@ -583,9 +590,18 @@ function mountEntrySearch(toolbar){
   entryQuery=input.value;
   const terms=normalizeSearch(entryQuery).trim().split(/\s+/).filter(Boolean);
   let matches=0;
+  const lastDayByTable=new Map();
   for(const [row,text] of searchable){
    row.hidden=!terms.every(term=>text.includes(term));
-   if(!row.hidden)matches++;
+   if(!row.hidden){
+    matches++;
+    if(row.dataset.agendaDate!==undefined){
+     const table=row.closest("tbody");
+     const day=row.dataset.agendaDate;
+     row.toggleAttribute("data-agenda-start",lastDayByTable.get(table)!==day);
+     lastDayByTable.set(table,day);
+    }
+   }
   }
   clear.hidden=!input.value;
   feedback.textContent=terms.length?
@@ -604,13 +620,20 @@ function mountEntrySearch(toolbar){
  clear.addEventListener("click",reset);
  filter();
 }
-function timelineRow(cells,group,searchTerms,isToday){
- return '<tr class="timeline-row" role="row" data-search-text="'+esc(searchTerms.filter(Boolean).join(" "))+'"'+(isToday?" data-today":"")+'>'+cells.map((content,index)=>{
+function timelineRow(cells,group,searchTerms,isToday,agenda){
+ const agendaAttributes=agenda?' data-agenda-date="'+esc(agenda.date)+'" data-entry-row="'+esc(agenda.id)+'"':"";
+ return '<tr class="timeline-row" role="row" tabindex="-1"'+agendaAttributes+' data-search-text="'+esc(searchTerms.filter(Boolean).join(" "))+'"'+(isToday?" data-today":"")+'>'+cells.map((content,index)=>{
   const label=timelineColumns(group)[index][0];
-  return '<td role="cell" data-field="'+label.toLowerCase().replace(" ","-")+'"'+
+  const attention=label==="Coverage"&&agenda?.coverageNeedsAttention?' data-coverage-attention':"";
+  if(label==="Actions"&&agenda){
+   content='<button type="button" class="tertiary agenda-details" aria-expanded="false" aria-label="'+
+    esc("Details for "+searchTerms[0])+'">Details</button>'+content;
+  }
+  return '<td role="cell" data-field="'+label.toLowerCase().replace(" ","-")+'"'+attention+
    (!content||content==="—"?' data-empty':'')+'>'+
    (["Schedule","Amount","Status","Cash left","Coverage","Notes"].includes(label)?
-    '<span class="mobile-field-label" aria-hidden="true">'+label+'</span>':"")+content+'</td>';
+    '<span class="mobile-field-label" aria-hidden="true">'+label+'</span>':"")+(agenda&&label==="Item"?'<span class="agenda-date">'+(agenda.date?paydayLabel(agenda.date):"Undated")+
+    (isToday?'<span class="schedule-today">Today</span>':"")+'</span>':"")+content+'</td>';
  }).join("")+'</tr>';
 }
 function copEstimate(amount,label){
@@ -786,8 +809,9 @@ function entries(m,allReports){
    (incoming?'<small>COP</small>'+status(incoming.actual?incoming.amount:null,r.arrivalActual)+desktopClear(incomingClear):""):"";
   const mobileClear=outgoingClear||incomingClear?
    '<div class="timeline-mobile-clear">'+outgoingClear+incomingClear+'</div>':"";
+  const coverageNeedsAttention=!income&&(Boolean(r.cardPlan)||(!outgoing?.actual&&forecasts[cc].balances.get(r.id)?.value<0));
   const warning=tx&&outgoing&&!outgoing.actual?shortfall(r,cc):"";
-  const optionalTransfer=tx&&editable(r)&&canSkipRemittance(r)?coverageCue(r):"";
+  const optionalTransfer=tx&&editable(r)&&canSkipRemittance(r)?coverageCue(r)+transferEstimate(r):"";
   return timelineRow([
    "<strong>"+inline(r,"name","name")+"</strong>"+warning+optionalTransfer+
    (income?'<small>'+inline(r,"incomeOwner","household member",esc(incomePerson(r)||"Unassigned"))+' · '+esc(streamName(incomeSource(r)))+'</small>':"")+(schoolEstimated(r)&&r.actual===null?'<small>School estimate</small>':"")+
@@ -805,7 +829,8 @@ function entries(m,allReports){
     '<div class="timeline-mobile-clear">'+button("Skip this transfer","skip-transfer:"+r.id,"tertiary")+'</div>':"")+
     '<div class="entry-row-actions">'+editIcon(r)+removeIcon(r)+'</div>':""
   ],tx?"remittances":cc.toLowerCase(),[r.name,r.category,r.provider,cc,tx?"remittance":r.kind,
-   income?incomePerson(r):"",income?streamName(incomeSource(r)):""],date===today);
+   income?incomePerson(r):"",income?streamName(incomeSource(r)):""],date===today,
+   !tx?{date,id:r.id,coverageNeedsAttention}:undefined);
  };
  const headers=group=>timelineColumns(group).map(([label,description])=>'<span class="entry-column-heading">'+label+
   entryHelp(label,label==="Cash left"&&closed?"This month is closed. Cash left shows the balance after each posted payment.":description)+'</span>');
@@ -889,9 +914,9 @@ function entries(m,allReports){
    });
    const covered=projection.target===0&&!projection.incomplete;
    const label=covered?(projection.totals.localIncome||projection.totals.receipts?"Covered with expected funds":"Covered by available COP"):"Review funding plan";
-   return '<div class="remittance-optional"><span class="entry-status '+(covered?"is-cleared":"is-pending")+'">'+label+'</span></div>';
+   return '<div class="remittance-optional"><span class="entry-status '+(covered?"is-covered":"is-review")+'">'+label+'</span></div>';
   }
-  return '<div class="remittance-optional" data-cop-coverage hidden><span class="entry-status is-cleared"></span></div>';
+  return '<div class="remittance-optional" data-cop-coverage hidden><span class="entry-status is-covered"></span></div>';
  };
  const planRemittance=r=>'<button type="button" class="tertiary" data-plan-remittance="'+esc(r.id)+'">Plan Remittance</button>';
  const [copExpenses,missingCopExpenses]=copExpenseSubtotal(current.COP,closed);
@@ -915,7 +940,7 @@ function entries(m,allReports){
    status(event.actual?event.amount:null,event.actual?date:"",date,event.amount),
    cashLeft(r.id,cc,event.actual,point),"—","—",
    !closed&&cc==="USD"&&!event.actual&&!event.fee?planRemittance(r):'<a href="#expenses-remittances">View remittances</a>'
-  ],cc.toLowerCase(),[r.name,label,"remittance",cc],date===today);
+  ],cc.toLowerCase(),[r.name,label,"remittance",cc],date===today,{date,id:r.id});
  };
  const excludedUsdTransfer=r=>timelineRow([
   '<div class="transfer-item"><strong>'+esc(r.name)+'</strong><small>'+(confirmedPlan(r)?"$0 planned to send":"Outside forecast")+'</small></div>'+coverageCue(r)+transferEstimate(r),
@@ -923,7 +948,7 @@ function entries(m,allReports){
   scheduleCell(r,r.due,false,"",true),tone(cash(confirmedPlan(r)?0:r.plan,"USD"),"remittance"),
   '<span class="entry-status is-pending">'+(confirmedPlan(r)?"Plan saved":"Scheduled")+'</span>',"—","—","—",
   closed?'<a href="#expenses-remittances">View remittances</a>':planRemittance(r)
- ],"usd",[r.name,"remittance","outside forecast"],r.due===today);
+ ],"usd",[r.name,"remittance","outside forecast"],r.due===today,{date:r.due,id:r.id});
  const excludedTransfer=r=>{
   const clear=confirmedPlan(r)?null:clearAction(r,"USD");
   return timelineRow([
@@ -957,7 +982,7 @@ function entries(m,allReports){
    cashLeft(id,cc,payment.actual),
    '<div class="payment-plan">'+(payment.actual?"Paid from cash":shortfall({id},cc)||"From cash")+
    (!closed&&!payment.actual?button("Record","record-card:"+source.row.id,"tertiary"):"")+'</div>',"—",""
-  ],cc.toLowerCase(),[source.row.cardPlan.name,"card payment",source.row.name,cc],payment.date===today);
+  ],cc.toLowerCase(),[source.row.cardPlan.name,"card payment",source.row.name,cc],payment.date===today,{date:payment.date,id});
  };
  return '<a href="#cash-flow-timeline" class="mobile-timeline-jump">Jump to cash flow</a><div class="movement-legend" role="group" aria-label="Entry type legend"><span class="movement-legend-title">Legend</span>'+movement("income","Income",false,"in")+movement("expense","Expense",false,"out")+movement("remittance","Remittance",false,"between currencies")+'</div><div class="entries-layout">'+income+'<section class="expenses-panel" id="cash-flow-timeline" aria-labelledby="cash-flow-heading" tabindex="-1" data-density="'+tableDensity.toLowerCase()+'"><div class="expenses-toolbar" id="expenses-toolbar"><div class="expenses-toolbar-box"><div class="split-head"><h2 id="cash-flow-heading">Cash flow timeline</h2>'+(m.closed?"":'<div class="actions">'+button("Add expense","add:expense","primary")+button("Add remittance","add:transfer")+button("Manage cards","cards","tertiary")+'</div>')+'</div>'+
  '<div class="entry-search" role="search" aria-label="Search this month’s entries"><div class="entry-search-field">'+
@@ -1681,14 +1706,23 @@ function action(raw){
  }
 }
 document.addEventListener("click",e=>{
+ const details=e.target.closest(".agenda-details");
+ if(details){
+  const expanded=details.closest(".timeline-row").toggleAttribute("data-agenda-expanded");
+  details.setAttribute("aria-expanded",String(expanded));
+  details.textContent=expanded?"Less":"Details";
+  return;
+ }
  const overviewLink=e.target.closest("[data-overview-entry]");
  if(overviewLink&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){
   e.preventDefault();
   tab="Entries";
+  if(overviewLink.dataset.overviewRow)entryQuery="";
   history.replaceState(null,"",location.pathname+location.search+overviewLink.hash);
   render();
-  const entry=overviewLink.dataset.overviewRow&&Array.from(document.querySelectorAll('[data-inline="name"]'))
-   .find(button=>button.dataset.row===overviewLink.dataset.overviewRow);
+  const section=$(overviewLink.hash.slice(1))?.closest(".entry-group");
+  const entry=overviewLink.dataset.overviewRow&&Array.from(section?.querySelectorAll("[data-entry-row]")??[])
+   .find(row=>row.dataset.entryRow===overviewLink.dataset.overviewRow&&!row.hidden);
   const target=entry||$(overviewLink.hash.slice(1));
   target?.focus({preventScroll:true});
   target?.scrollIntoView(entry?{block:"center",inline:"nearest"}:undefined);

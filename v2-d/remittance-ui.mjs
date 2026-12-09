@@ -44,7 +44,7 @@ export function mountPlanner(root, period, month, { makeDraft, today, savedPlan,
   const dateBounds = 'type="date" min="' + start + '" max="' + end + '"';
   container.innerHTML =
     '<div class="planner-dialog-heading"><h2 id="planner-dialog-title">Plan a remittance</h2></div>'+
-    '<form class="planner-form budget-form"><div class="planner-funding" aria-live="polite"><span>Still needed after using available COP</span><strong data-planner-amount></strong><p data-planner-need></p><p>Full transfer estimate <b data-full-estimate></b></p></div>'+
+    '<form class="planner-form budget-form"><div class="planner-funding" aria-live="polite"><span>Still needed after using available COP</span><strong data-planner-amount></strong><p data-planner-need></p><dl class="planner-estimate"><div><dt>Full transfer estimate</dt><dd data-full-estimate></dd></div></dl></div>'+
     '<div class="fields planner-main-fields">'+
     field("Available COP for this plan", "available", 'type="number" min="0" step="1" inputmode="numeric" aria-describedby="planner-balance-hint" placeholder="Use budget balance"')+
     field("From", "from", dateBounds + ' value="' + start + '" required') +
@@ -69,8 +69,9 @@ export function mountPlanner(root, period, month, { makeDraft, today, savedPlan,
     '<div class="fields" data-quote-budget hidden>'+
     field("USD budget, including fee", "budget", 'type="number" min="0" step=".01" inputmode="decimal"') +
     '</div>'+
-    '<div class="actions planner-dialog-actions"><button type="button" class="tertiary" data-cancel-plan>Cancel</button>'+
-    '<button type="button" data-plan-full>Plan full transfer</button><button type="button" data-show-quotes>Compare quotes</button><button class="primary" type="submit" data-use-plan>Use this plan</button></div></form>' +
+    '<div class="actions planner-dialog-actions"><button class="primary" type="submit" data-use-plan>Use this plan</button>'+
+    '<button type="button" data-plan-full>Plan full transfer</button><button type="button" class="tertiary" data-show-quotes>Compare quotes</button>'+
+    '<button type="button" class="tertiary" data-cancel-plan>Cancel</button></div></form>' +
     '<div class="planner-quotes" hidden><h4>Compare provider quotes</h4><p class="muted">Check each provider using the same payment and delivery method, then enter the checkout totals.</p>' +
     '<div class="planner-providers">' + providers.map(([name, href]) =>
       '<form class="planner-provider" aria-label="' + name + '"><h4>' + name + '</h4>' +
