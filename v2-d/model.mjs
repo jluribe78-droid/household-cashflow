@@ -67,7 +67,9 @@ export function restore(data){
  }
  const validRemittancePlan=plan=>plan===undefined||(plan&&typeof plan==="object"&&
   ["available","from","through","target","previewArrival","budget"].every(key=>typeof plan[key]==="string"&&plan[key].length<=64)&&
-  ["includeIncome","includeTransfers","arrivalCustomized"].every(key=>typeof plan[key]==="boolean"));
+  ["includeIncome","includeTransfers","arrivalCustomized"].every(key=>typeof plan[key]==="boolean")&&
+  (plan.transferId===undefined||(typeof plan.transferId==="string"&&plan.transferId.length<=64&&
+   ["full","fullUsd","amount"].every(key=>number(plan[key])&&(plan[key]===null||plan[key]>=0)))));
  const keyOk=k=>/^\d{4}-(0[1-9]|1[0-2])$/.test(k);
  if(data?.version!==2||!data.initial||!currencies.every(c=>number(data.initial[c]))||
   !data.months||!data.rules||!Array.isArray(data.scenarios)||
