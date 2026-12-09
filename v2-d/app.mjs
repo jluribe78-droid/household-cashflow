@@ -506,7 +506,7 @@ const entryColumns=[
  ["Schedule","Due or posted date and repeat frequency. Changing the date applies to this occurrence. Changing the frequency updates future occurrences. Not set means the repeat frequency is saved, but future entries will not be created until you set up the schedule."],
  ["Amount","Edit the amount when you receive the bill. A posted entry shows the confirmed amount."],
  ["Status","Mark an entry as cleared once it posts."],
- ["Cash left","Cleared uses posted activity. Projected includes upcoming bills and deposits through this entry. Same-day expected deposits count after bills. A negative projection shows how much cash you still need."],
+ ["Cash left","Cash left runs through cleared and pending items in date order. When the cleared-only balance differs, it appears beneath the projection. Same-day expected deposits count after bills."],
  ["Coverage","Shows the payment method and whether expected cash covers the bill. Use Edit payment to choose or correct cash or a card in an open month."],
  ["Notes","Add a note for this occurrence. Formatting and notes sync with your budget."],
  ["Actions","Edit the entry or open the confirmation to remove it."]
@@ -635,18 +635,20 @@ function entries(m,allReports){
   const shown=display??esc(r[field]||"—");
   return !editable(r)?shown:'<button type="button" class="inline-cell tertiary" data-inline="'+field+'" data-row="'+esc(r.id)+'" aria-label="'+esc("Edit "+label+" for "+r.name)+'">'+shown+'</button>';
  };
- const cashLeft=(item,cc,posted)=>{
-  if(!item||item.value===null)return "—";
-  const value=cc==="COP"?Number(item.value.toFixed(0))||0:item.value;
-  const tone=value<0?(posted?(provisional?"":"posted-negative"):"forecast-negative"):"";
+ const cashLeft=(rowId,cc,posted)=>{
+  const normalize=value=>value!==null&&cc==="COP"?Number(value.toFixed(0))||0:value;
+  const actual=normalize(posted||closed?postedBalances[cc].get(rowId)?.value??null:null);
+  const value=closed?actual:normalize(forecasts[cc].balances.get(rowId)?.value??null);
+  if(value===null&&actual===null)return "—";
+  const tone=value<0?(closed?(provisional?"":"posted-negative"):"forecast-negative"):"";
+  const clearedDetail=actual!==null&&actual!==value?'<small>Cleared · '+cash(actual,cc)+'</small>':"";
   return '<span class="cash-left-value"><span class="'+tone+'">'+cash(value,cc)+'</span>'+
-   (!closed?'<small>'+(posted?"Cleared":"Projected")+'</small>':"")+'</span>';
+   (!closed?'<small>'+(value===null?"Projection unavailable":"Projected")+'</small>'+clearedDetail:"")+'</span>';
  };
  const after=(r,cc)=>{
   const movements=visible.get(r.id)?.movements[cc]??[];
   const primary=movements.find(movement=>!movement.fee)??movements[0];
-  const posted=closed||primary?.actual;
-  return cashLeft((posted?postedBalances[cc]:forecasts[cc].balances).get(r.id),cc,posted);
+  return cashLeft(r.id,cc,primary?.actual);
  };
  const shortfall=(r,cc)=>{
   const point=forecasts[cc].balances.get(r.id);
@@ -826,12 +828,11 @@ function entries(m,allReports){
  ],"remittances",[r.name,"remittance","skipped"]);
  const renderCardPayment=(id,payment,cc)=>{
   const source=records.get(id.slice(0,-5));
-  const balance=(payment.actual?postedBalances[cc]:forecasts[cc].balances).get(id);
   return timelineRow([
    '<strong>'+esc(source.row.cardPlan.name)+' payment</strong>'+'<small>For '+esc(source.row.name)+'</small>',
    movement("expense","Card payment out",true),'<div class="schedule-stack"><div class="schedule-cell schedule-readonly"><time class="schedule-date" datetime="'+esc(payment.date)+'">'+esc(paydayLabel(payment.date))+'</time>'+todayLabel(payment.date)+'</div></div>',cash(payment.amount,cc),
    status(payment.actual?payment.amount:null,payment.date,payment.date,payment.amount),
-   cashLeft(balance,cc,payment.actual),
+   cashLeft(id,cc,payment.actual),
    '<div class="payment-plan">'+(payment.actual?"Paid from cash":shortfall({id},cc)||"From cash")+
    (!closed&&!payment.actual?button("Record","record-card:"+source.row.id,"tertiary"):"")+'</div>',"—",""
   ],cc.toLowerCase(),[source.row.cardPlan.name,"card payment",source.row.name,cc],payment.date===today);

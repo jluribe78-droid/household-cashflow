@@ -215,7 +215,7 @@
   font-weight: 600;
 }
 .cash-left-value { display: inline-grid; }
-.cash-left-value small { color: var(--muted); }
+.cash-left-value small { color: var(--muted); white-space: normal; }
 
 .expenses-panel .entries-table tfoot .entries-closing :is(th, td) {
   border-block-start: 1px solid var(--line);
