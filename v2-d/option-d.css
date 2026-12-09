@@ -403,14 +403,6 @@
     flex-wrap: wrap;
     gap: var(--space-1);
   }
-  .timeline-row .timeline-mobile-clear .quick-clear {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--space-1);
-    margin: 0;
-    white-space: nowrap;
-  }
   .timeline-row [data-field="actions"] .entry-row-actions {
     margin-inline-start: auto;
     align-items: center;
@@ -428,7 +420,7 @@
   }
   .timeline-row :is(.transfer-item, .remittance-optional) { padding-inline: 0; }
   .timeline-row [data-field="amount"] .inline-cell { padding-inline-end: 0; }
-  .expenses-panel .entries-table .timeline-row :is(.icon-edit,.quick-clear) { min-height: 44px; }
+  .expenses-panel .entries-table .timeline-row .icon-edit { min-height: 44px; }
   .timeline-row .icon-edit {
     display: inline-grid;
     place-items: center;
@@ -606,14 +598,17 @@
   .planner-dialog-actions > [data-use-plan] { inline-size: 100%; }
 }
 
-.clear-label-compact,
-.timeline-desktop-clear .clear-label-full { display: none; }
-.timeline-desktop-clear .clear-label-compact { display: inline; }
-.expenses-panel .timeline-desktop-clear .quick-clear {
+.entries-layout :is(.income-entry,.expenses-panel .entries-table) .quick-clear {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-1);
-  margin: 0;
+  min-height: 32px;
+  padding: .25rem .5rem;
   white-space: nowrap;
+}
+.expenses-panel :is(.timeline-desktop-clear,.timeline-mobile-clear) .quick-clear { margin: 0; }
+
+@media (max-width: 640px), (pointer: coarse) {
+  .entries-layout :is(.income-entry,.expenses-panel .entries-table) .quick-clear { min-height: 44px; }
 }

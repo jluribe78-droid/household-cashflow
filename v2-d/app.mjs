@@ -1050,10 +1050,9 @@ function editStream(trigger){
 const inlineDates=["due","actualDate","arrival","arrivalActual"];
 function clearAction(r,side=""){
  if(r.skipped||state.months[month].closed||(side==="COP"?r.receivedActual!==null&&r.arrivalActual:r.actual!==null&&r.actualDate))return "";
- const label=side?"Clear "+side:"Mark as cleared";
- const text=side?label:'<span class="clear-label-full">'+label+'</span><span class="clear-label-compact">Clear</span>';
+ const label=side?"Clear "+side:"Clear";
  return '<button type="button" class="quick-clear" data-action="clear:'+esc(r.id)+':'+side+'" aria-label="'+
-  esc(label+" for "+r.name)+'" title="'+label+'"><span aria-hidden="true">✓</span> '+text+'</button>';
+  esc(label+" for "+r.name)+'" title="'+(side?label:"Mark as cleared")+'"><span aria-hidden="true">✓</span> '+label+'</button>';
 }
 function removal(r){
  return {
