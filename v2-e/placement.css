@@ -187,3 +187,13 @@
 @media (max-width: 980px), (max-height: 650px) {
   .expenses-panel { --currency-sticky-top: 0px; }
 }
+
+.entries-layout > .movement-legend {
+  grid-area: 1 / 1;
+  margin-block-end: 0;
+}
+.entries-layout > .expenses-panel { grid-area: 2 / 1; }
+
+@media (min-width: 1440px) {
+  .entries-layout > #household-income-panel { grid-area: 2 / 2; }
+}
