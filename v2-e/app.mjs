@@ -957,6 +957,7 @@ function entries(m,allReports){
   return '<button type="button" class="entry-note-button inline-cell tertiary" data-action="note:'+esc(r.id)+
    '" aria-label="'+esc((r.memo?"Edit":"Add")+" note for "+r.name)+'">'+content+'</button>';
  };
+ const statusActions=(badge,clear)=>'<div class="status-actions">'+badge+(clear||"")+'</div>';
  const renderRow=({row:r,sourceMonth,movements})=>{
   const tx=r.kind==="transfer", income=r.kind==="income", cc=tx?"USD":r.cc, color=tx?"remittance":r.kind;
   const outgoing=movements[cc]?.find(movement=>!movement.fee);
@@ -977,12 +978,9 @@ function entries(m,allReports){
   const draft=tx&&isUnscheduledTransfer(r);
   const outgoingClear=!draft&&editable(r)&&(!tx||outgoing)?clearAction(r,tx?"USD":""):"";
   const incomingClear=!draft&&editable(r)&&tx&&incoming?clearAction(r,"COP"):"";
-  const desktopClear=control=>control?'<span class="timeline-desktop-clear">'+control+'</span>':"";
   const transferStatus=tx?
-   (outgoing?'<small>USD</small>'+status(outgoing.actual?outgoing.amount:null,r.actualDate,r.due,outgoing.amount)+desktopClear(outgoingClear):"")+
-   (incoming?'<small>COP</small>'+status(incoming.actual?incoming.amount:null,r.arrivalActual)+desktopClear(incomingClear):""):"";
-  const mobileClear=outgoingClear||incomingClear?
-   '<div class="timeline-mobile-clear">'+outgoingClear+incomingClear+'</div>':"";
+   (outgoing?'<small>USD</small>'+statusActions(status(outgoing.actual?outgoing.amount:null,r.actualDate,r.due,outgoing.amount),outgoingClear):"")+
+   (incoming?'<small>COP</small>'+statusActions(status(incoming.actual?incoming.amount:null,r.arrivalActual),incomingClear):""):"";
   const needsCard=!tx&&!income&&!outgoing?.actual&&!r.cardPlan&&editable(r)&&outgoing?.amount>0&&forecasts[cc].balances.get(r.id)?.value<0;
   const coverageNeedsAttention=!income&&(Boolean(r.cardPlan)||(!outgoing?.actual&&forecasts[cc].balances.get(r.id)?.value<0));
   const warning=tx&&outgoing&&!outgoing.actual?shortfall(r,cc):"";
@@ -995,13 +993,12 @@ function entries(m,allReports){
    movement(color,tx?"Remittance from USD to COP":income?"Income":"Expense",true),
    scheduleCell(r,date,(outgoing??fee??incoming)?.actual,arrivalLabel),
    mainAmount+transferAmounts+estimate+lockedTrm+(tx?transferEstimate(r):""),
-   '<div class="cleared-stack">'+(draft?'<span class="entry-status is-pending">Unscheduled draft</span>':tx?transferStatus+
-    (editable(r)&&canSkipRemittance(r)?desktopClear(button("Skip this transfer","skip-transfer:"+r.id,"tertiary")):""):status(outgoing?.actual?outgoing.amount:null,r.actualDate,income?"":r.due,outgoing?.amount)+desktopClear(outgoingClear))+'</div>',
+   '<div class="cleared-stack">'+(draft?'<span class="entry-status is-pending">Unscheduled draft</span>':tx?transferStatus:
+    statusActions(status(outgoing?.actual?outgoing.amount:null,r.actualDate,income?"":r.due,outgoing?.amount),outgoingClear))+'</div>',
    tx?[movements.USD?after(r,"USD"):"",movements.COP?after(r,"COP"):""].filter(Boolean).join("<br>"):after(r,cc)+(needsCard?button("Use card","cover-card:"+r.id,"tertiary ledger-use-card"):""),
    ...(!tx?[income?"—":paymentPlan(r,cc,outgoing)]:[]),
    noteCell(r),
-   editable(r)?mobileClear+(tx&&!draft&&canSkipRemittance(r)?
-    '<div class="timeline-mobile-clear">'+button("Skip this transfer","skip-transfer:"+r.id,"tertiary")+'</div>':"")+
+   editable(r)?(tx&&!draft&&canSkipRemittance(r)?button("Skip this transfer","skip-transfer:"+r.id,"tertiary"):"")+
     '<div class="entry-row-actions">'+editIcon(r)+removeIcon(r)+'</div>':""
   ],tx?"remittances":cc.toLowerCase(),[r.name,r.category,r.provider,cc,tx?"remittance":r.kind,
    income?incomePerson(r):"",income?streamName(incomeSource(r)):""],date===today,
@@ -1016,8 +1013,8 @@ function entries(m,allReports){
    scheduleCell(r,r.actual!==null?r.actualDate:r.due,r.actual!==null)+
    '<dl><dt>Received by</dt><dd>'+inline(r,"incomeOwner","family member",esc(incomePerson(r)||"Unassigned"))+'</dd>'+
    '<dt>Amount</dt><dd>'+inline(r,field,"amount",tone(cash(r[field],r.cc),"income"))+'</dd>'+
-   '<dt>Status</dt><dd>'+status(r.actual,r.actualDate)+'</dd></dl>'+
-   (schoolEstimated(r)&&r.actual===null?'<small class="payment-method">School estimate</small>':"")+(editable(r)?clearAction(r):"")+'</li>';
+   '<dt>Status</dt><dd>'+statusActions(status(r.actual,r.actualDate),editable(r)?clearAction(r):"")+'</dd></dl>'+
+   (schoolEstimated(r)&&r.actual===null?'<small class="payment-method">School estimate</small>':"")+'</li>';
  };
  const incomeRows=[...visible.values()].filter(record=>record.row.kind==="income");
 
@@ -1155,11 +1152,9 @@ function entries(m,allReports){
    scheduleCell(r,r.due,false,!saved&&r.arrival?"Arrival "+paydayLabel(r.arrival):""),
    tone(cash(saved?0:r.plan,"USD"),"remittance")+(saved||r.received===null?"":'<small>Expected '+cash(r.received,"COP")+'</small>')+
     (!saved&&r.fee?'<small>Fee '+cash(r.fee,"USD")+'</small>':"")+transferEstimate(r),
-   '<div class="cleared-stack">'+(saved?coverageCue(r,true):'<span class="entry-status is-pending">Scheduled</span>')+
-    (clear?'<span class="timeline-desktop-clear">'+clear+'</span>':"")+'</div>',
+   '<div class="cleared-stack">'+statusActions(saved?coverageCue(r,true):'<span class="entry-status is-pending">Scheduled</span>',clear)+'</div>',
    "—",noteCell(r),
-   closed?"":(clear?'<div class="timeline-mobile-clear">'+clear+'</div>':"")+
-    '<div class="entry-row-actions">'+planRemittance(r,"Review plan")+editIcon(r)+'</div>'
+   closed?"":'<div class="entry-row-actions">'+planRemittance(r,"Review plan")+editIcon(r)+'</div>'
   ],"remittances",[r.name,"remittance","outside forecast"],r.due===today);
  };
  const skippedTransfer=r=>timelineRow([

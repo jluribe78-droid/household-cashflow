@@ -197,3 +197,17 @@
 @media (min-width: 1440px) {
   .entries-layout > #household-income-panel { grid-area: 2 / 2; }
 }
+
+.status-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+.entries-layout :is(.income-entry,.expenses-panel .entries-table) .status-actions .quick-clear { margin: 0; }
+.status-actions .entry-status { margin: 0; }
+
+@media (max-width: 640px), (max-width: 960px) and (pointer: coarse) {
+  .timeline-row .status-actions { justify-content: flex-start; }
+}
