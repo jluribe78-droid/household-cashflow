@@ -137,9 +137,9 @@ const n=(d,k)=>d.get(k)===""||d.get(k)===null?null:Number(d.get(k));
 const table=(headers,rows,cls="",label="Budget table",footer="")=>{
  const timeline=cls==="entries-table";
  const role=name=>timeline?' role="'+name+'"':"";
- return '<div class="scroll" tabindex="0" role="region" aria-label="'+esc(label)+'"><table class="'+cls+'"'+role("table")+
+ return (timeline?'<div class="sticky-table-frame"><div class="sticky-table-head" aria-hidden="true" inert><div></div></div>':"")+'<div class="scroll" tabindex="0" role="region" aria-label="'+esc(label)+'"><table class="'+cls+'"'+role("table")+
   '><thead'+role("rowgroup")+'><tr'+role("row")+'>'+headers.map(x=>'<th scope="col"'+role("columnheader")+'>'+x+'</th>').join("")+
-  '</tr></thead><tbody'+role("rowgroup")+'>'+rows+'</tbody>'+(footer?'<tfoot'+role("rowgroup")+'>'+footer+'</tfoot>':"")+'</table></div>';
+  '</tr></thead><tbody'+role("rowgroup")+'>'+rows+'</tbody>'+(footer?'<tfoot'+role("rowgroup")+'>'+footer+'</tfoot>':"")+'</table></div>'+(timeline?'</div>':"");
 };
 const tr=cells=>'<tr>'+cells.map(c=>'<td>'+c+'</td>').join("")+'</tr>';
 const metric=(k,v)=>'<dt>'+k+'</dt><dd>'+v+'</dd>';
@@ -376,6 +376,7 @@ function updateRemittanceCoverage(period, savedPlan, provisional){
  }
 }
 function render(){
+ stickyHeadersObserver.disconnect();
  renderedDay=localDay();
  if(searchedMonth!==month){
   searchedMonth=month;
@@ -473,7 +474,69 @@ function render(){
   positionIncomePanel();
   mountIncomePreview();
   sizeLedgerFooters();
+  mountStickyTableHeaders();
  }
+}
+const stickyHeadersObserver=new ResizeObserver(entries=>{
+ for(const {target} of entries){
+  if(target instanceof HTMLTableElement)syncStickyHeader(target);
+  else measureEntryHeading(target);
+ }
+ refreshStickyHeaders();
+});
+function measureEntryHeading(heading){
+ heading.parentElement.style.setProperty("--group-heading-height",heading.getBoundingClientRect().height+"px");
+}
+let stickyHeaderFrame;
+function refreshStickyHeaders(){
+ if(stickyHeaderFrame)return;
+ stickyHeaderFrame=requestAnimationFrame(()=>{
+  stickyHeaderFrame=null;
+  for(const frame of document.querySelectorAll(".sticky-table-frame")){
+   const [sticky,scroller]=frame.children;
+   sticky.toggleAttribute("data-stuck",sticky.getBoundingClientRect().top>scroller.getBoundingClientRect().top+.5);
+  }
+ });
+}
+window.addEventListener("scroll",refreshStickyHeaders,{passive:true});
+function syncStickyHeader(table){
+ const scroller=table.parentElement;
+ const frame=scroller.parentElement;
+ const sticky=frame.firstElementChild;
+ const track=sticky.firstElementChild;
+ const header=table.tHead;
+ const height=header.getBoundingClientRect().height;
+ frame.style.setProperty("--column-header-height",height+"px");
+ const cells=[...header.rows[0].cells].filter(cell=>cell.getBoundingClientRect().width>0);
+ const copies=cells.map(cell=>{
+  const view=document.createElement("div");
+  const style=getComputedStyle(cell);
+  view.className="sticky-table-cell";
+  view.style.width=cell.getBoundingClientRect().width+"px";
+  view.style.padding=style.padding;
+  view.dataset.alignment=style.textAlign;
+  view.style.borderInlineEnd=style.borderInlineEnd;
+  view.append(...[...cell.childNodes].map(node=>node.cloneNode(true)));
+  return view;
+ });
+ track.replaceChildren(...copies);
+}
+function mountStickyTableHeaders(){
+ for(const frame of document.querySelectorAll(".sticky-table-frame")){
+  const scroller=frame.querySelector(".scroll");
+  const table=scroller.querySelector("table");
+  const track=frame.querySelector(".sticky-table-head > div");
+  const align=()=>track.style.setProperty("--table-offset",scroller.scrollLeft+"px");
+  scroller.addEventListener("scroll",align,{passive:true});
+  syncStickyHeader(table);
+  align();
+  stickyHeadersObserver.observe(table);
+ }
+ for(const heading of document.querySelectorAll(".entry-group-heading")){
+  measureEntryHeading(heading);
+  stickyHeadersObserver.observe(heading);
+ }
+ refreshStickyHeaders();
 }
 const wideIncomeLayout=matchMedia("(min-width: 1440px)");
 const compactLedger=matchMedia("(641px <= width <= 1600px) and (pointer: fine), (961px <= width <= 1600px)");
@@ -1161,7 +1224,7 @@ function entries(m,allReports){
   const heading='<h3 id="expenses-'+group+'" tabindex="-1">'+title+'</h3>';
   const todayLink=todayInTimeline?'<a class="timeline-today" data-jump-today href="#today-'+group+
    '" aria-label="Jump to today in '+cc+'">Today <time datetime="'+today+'">'+paydayLabel(today)+'</time></a>':"";
-  return '<div class="entry-group" data-entry-group="'+group+'"><div class="entry-group-heading sticky-entry-heading">'+heading+todayLink+'</div>'+
+  return '<div class="entry-group" data-entry-group="'+group+'"><div class="entry-group-heading">'+heading+todayLink+'</div>'+
    (!closed&&group!=="remittances"&&forecasts[group.toUpperCase()].incomplete?'<p class="muted cop-expense-reference">Upcoming balances are estimates. Undated entries are excluded from the timeline. Missing amounts can leave later balances blank.</p>':"")+
   (group==="cop"&&rows&&!closed?'<p class="muted cop-expense-reference" id="cop-expense-reference"></p>':"")+
    (group==="remittances"&&!m.closed?plannerMarkup(projection,expenseDefault):"")+

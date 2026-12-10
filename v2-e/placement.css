@@ -124,17 +124,58 @@
 .expenses-panel {
   --currency-sticky-top: calc(var(--entries-sticky-top, 0px) + var(--expenses-toolbar-height, 0px));
 }
-.sticky-entry-heading {
+.expenses-panel .entry-group-heading {
   position: sticky;
   top: var(--currency-sticky-top);
   z-index: 2;
   min-block-size: 3rem;
-  margin-block-end: var(--space-2);
-  padding: var(--space-1) var(--space-2);
+  padding-block: var(--space-1);
   background: var(--surface);
   border-block-end: 1px solid var(--line);
 }
-.expenses-panel :is(#today-usd,#today-cop) { scroll-margin-block-start: calc(var(--currency-sticky-top) + 3.5rem); }
+.sticky-table-head {
+  position: sticky;
+  top: calc(var(--currency-sticky-top) + var(--group-heading-height, 3rem));
+  z-index: 2;
+  block-size: var(--column-header-height, 0px);
+  margin-block-end: calc(-1 * var(--column-header-height, 0px));
+  overflow: clip;
+  pointer-events: none;
+  background: #eef2f7;
+  border-block-end: 1px solid var(--line);
+  visibility: hidden;
+}
+.sticky-table-head[data-stuck] { visibility: visible; }
+.sticky-table-head > div {
+  display: flex;
+  inline-size: max-content;
+  min-block-size: 100%;
+  transform: translateX(calc(-1 * var(--table-offset, 0px)));
+}
+.sticky-table-cell {
+  display: flex;
+  align-items: center;
+  flex: none;
+  font-weight: 700;
+}
+.sticky-table-cell:is([data-alignment="right"],[data-alignment="end"]) { justify-content: flex-end; }
+.sticky-table-cell[data-alignment="center"] { justify-content: center; }
+.sticky-table-cell:first-child {
+  position: relative;
+  z-index: 1;
+  transform: translateX(var(--table-offset, 0px));
+  background: #eef2f7;
+}
+.expenses-panel :is(#today-usd,#today-cop) { scroll-margin-block-start: calc(var(--currency-sticky-top) + var(--group-heading-height, 3rem) + var(--column-header-height, 0px) + var(--space-1)); }
+
+@media (max-width: 640px), (max-width: 960px) and (pointer: coarse) {
+  .sticky-table-head { display: none; }
+  .expenses-panel :is(#today-usd,#today-cop) { scroll-margin-block-start: calc(var(--group-heading-height, 3rem) + var(--space-1)); }
+}
+
+@media (min-width: 1440px) {
+  .entries-layout > #household-income-panel { margin-block-start: 0; }
+}
 .budget-settings-menu > a {
   display: flex;
   align-items: center;
