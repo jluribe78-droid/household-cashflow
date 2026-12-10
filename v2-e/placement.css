@@ -11,26 +11,76 @@
 }
 .entries-layout .expenses-panel::before { display: none; }
 #household-income-heading { margin: 0; }
-#household-income-toggle {
+.income-column-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-2); }
+#household-income-panel[hidden], .income-preview[hidden] { display: none; }
+#household-income-panel { margin-block: var(--space-3); }
+.income-preview-anchor { position: relative; }
+#household-income-toggle, .budget-settings > summary {
+  display: grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border-radius: var(--control-radius);
+}
+#household-income-toggle[aria-expanded="true"], #household-income-toggle:hover { background: var(--soft); }
+.income-preview {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  z-index: 4;
+  inline-size: 19rem;
+  max-inline-size: calc(100vw - 2rem);
+  padding: var(--space-3);
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  box-shadow: 0 .5rem 1.25rem #0a192f24;
+}
+.income-preview ul { list-style: none; margin: var(--space-2) 0 0; padding: 0; }
+.income-preview li { display: flex; justify-content: space-between; align-items: baseline; gap: var(--space-2); padding-block: var(--space-1); }
+.income-preview li small { display: block; }
+.income-preview li b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.income-preview p { margin: var(--space-1) 0 0; }
+#sync-status { display: inline-flex; align-items: center; gap: var(--space-1); }
+#sync-status::before { content: ""; inline-size: .5rem; block-size: .5rem; border-radius: 50%; background: #c5d3e6; }
+#sync-status[data-sync-state="synced"]::before { background: #5bd694; }
+.budget-settings { position: relative; z-index: 8; }
+.budget-settings > summary { cursor: pointer; color: white; list-style: none; }
+.budget-settings > summary::-webkit-details-marker { display: none; }
+.budget-settings > summary:is(:hover,:focus-visible), .budget-settings[open] > summary { background: #233b59; }
+.budget-settings-menu {
+  position: absolute;
+  inset-block-start: 100%;
+  inset-inline-end: 0;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  padding: var(--space-1);
+  white-space: nowrap;
+}
+.budget-settings-menu button { display: flex; align-items: center; gap: var(--space-2); min-block-size: 44px; }
+.card-picker-shortcut { align-self: end; justify-self: start; min-block-size: 44px; }
+
+.month-header:has(#opening-balances:not([hidden])) { gap: var(--space-2); margin-block-end: var(--space-3); }
+.month-header .opening-summary {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  inline-size: 100%;
-  min-block-size: 44px;
-  padding-inline: var(--space-2);
-  font: inherit;
-  font-weight: 700;
-  text-align: start;
-  text-decoration: none;
+  justify-content: flex-end;
+  column-gap: var(--space-2);
 }
-#household-income-toggle svg { flex: none; }
-#household-income-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
-#household-income-content[hidden] { display: none; }
-#household-income-content .income-heading {
-  justify-content: flex-start;
-  margin-block-start: var(--space-2);
+.month-header .opening-heading, .month-header .opening-values { min-height: 0; margin: 0; padding: 0; border: 0; }
+.month-header .opening-values { column-gap: var(--space-2); }
+.month-header .opening-currency { display: flex; align-items: baseline; gap: var(--space-1); min-width: 0; }
+.month-header .opening-currency + .opening-currency { margin: 0; padding-inline-start: var(--space-2); }
+.month-header .opening-amount { margin: 0; font-size: 1.0625rem; font-variant-numeric: tabular-nums; }
+.month-header .opening-reference { flex-basis: 100%; margin: 0; padding: 0; border: 0; }
+@media (max-width: 599px) {
+  .month-header .opening-summary, .month-header .opening-reference { justify-content: flex-start; text-align: start; }
 }
+
 .expenses-panel .entries-table :is(th,td):first-child {
   min-inline-size: 8rem;
   overflow-wrap: normal;
@@ -38,52 +88,20 @@
 .expenses-panel .entries-table td:first-child .inline-cell { overflow-wrap: break-word; }
 
 @media (min-width: 1440px) {
-  .entries-layout {
-    --income-column-width: 19rem;
-    grid-template-columns: minmax(0, 1fr) var(--income-column-width);
+  .entries-layout[data-income-expanded] {
+    grid-template-columns: minmax(0, 1fr) 19rem;
     align-items: start;
   }
-  .entries-layout[data-income-collapsed] { --income-column-width: 3.25rem; }
   .entries-layout > .income-panel {
     position: sticky;
     top: var(--entries-sticky-top);
     max-block-size: calc(100dvh - 1.7rem);
     overflow-y: auto;
   }
-  .entries-layout[data-income-collapsed] > .income-panel { padding: var(--space-1); }
-  [data-income-collapsed] #household-income-toggle {
-    flex-direction: column-reverse;
-    justify-content: flex-end;
-    padding: var(--space-2);
-  }
-  [data-income-collapsed] #household-income-toggle span { writing-mode: vertical-rl; }
-  [data-income-collapsed] #household-income-toggle svg { transform: rotate(90deg); }
-  #household-income-toggle[aria-expanded="true"] svg { transform: rotate(-90deg); }
 }
 
-.income-column-heading { display: flex; gap: var(--space-1); align-items: center; justify-content: space-between; }
-#household-income-toggle {
-  display: inline-grid;
-  place-items: center;
-  inline-size: 44px;
-  block-size: 44px;
-  padding: 0;
-  flex: none;
-}
-#household-income-toggle:hover { background: var(--soft); }
 .ledger-row-details,
 .entries-table button.ledger-use-card { display: none; }
-
-@media (min-width: 1440px) {
-  [data-income-collapsed] #household-income-heading {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    clip-path: inset(50%);
-    overflow: hidden;
-  }
-  [data-income-collapsed] #household-income-toggle { padding: 0; }
-}
 
 @media (641px <= width <= 1600px) and (pointer: fine), (961px <= width <= 1600px) {
   .entry-group:is([data-entry-group="usd"],[data-entry-group="cop"]) .entries-table {

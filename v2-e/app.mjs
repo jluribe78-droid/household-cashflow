@@ -167,22 +167,23 @@ function monthSwitcher(all){
  '<div class="month-picker-panel month-action-panel">'+(!m.closed&&index===0?button("Edit opening balances","opening","tertiary"):"")+
  (m.closed?button("Reopen month","reopen","tertiary"):button("Close month","close","tertiary"))+button("Export this month as CSV","export-month","tertiary")+'</div></details></div>';
 }
-const form=(title,body,onSave,cta="Save",remove=null,ctaClass="primary")=>{
- const d=$("dialog");
- d.innerHTML='<form class="budget-form"><div class="dialog-heading"><h2 id="dialog-title">'+title+'</h2></div><div class="dialog-body">'+body+'</div>'+
- '<p id="form-error" class="danger" role="alert"></p>'+
+const form=(title,body,onSave,cta="Save",remove=null,ctaClass="primary",d=$("dialog"))=>{
+ const titleId=d.getAttribute("aria-labelledby");
+ const errorId=d.id==="dialog"?"form-error":"card-settings-error";
+ d.innerHTML='<form class="budget-form"><div class="dialog-heading"><h2 id="'+titleId+'">'+title+'</h2></div><div class="dialog-body">'+body+'</div>'+
+ '<p id="'+errorId+'" class="danger" role="alert"></p>'+
  (remove?'<div class="remove-confirm" hidden><strong>Remove this entry?</strong><p>'+esc(remove.message)+'</p><div class="actions"><button type="button" class="tertiary" data-keep-entry>Keep entry</button><button type="button" class="danger-button" data-confirm-remove>Remove entry</button></div></div>':"")+
  '<div class="dialog-actions">'+(remove?'<button type="button" class="tertiary danger-button" data-request-remove>Remove entry</button>':"")+
  '<div class="actions dialog-save"><button type="button" class="tertiary" id="cancel">Cancel</button><button class="'+ctaClass+'" type="submit">'+cta+'</button></div></div></form>';
  d.querySelector("#cancel").onclick=()=>d.close();
- d.querySelector("form").onsubmit=e=>{e.preventDefault();try{const persist=onSave(new FormData(e.currentTarget));d.close();if(persist!==false)update();}catch(err){$("form-error").textContent=err.message;}};
+ d.querySelector("form").onsubmit=e=>{e.preventDefault();try{const persist=onSave(new FormData(e.currentTarget));d.close();if(persist!==false)update();}catch(err){$(errorId).textContent=err.message;}};
  if(remove){
   const prompt=d.querySelector(".remove-confirm"), toggle=d.querySelector("[data-request-remove]");
   const normal=d.querySelector(".dialog-actions");
   toggle.onclick=()=>{prompt.hidden=false;normal.hidden=true;d.querySelector("[data-keep-entry]").focus();};
   d.querySelector("[data-keep-entry]").onclick=()=>{prompt.hidden=true;normal.hidden=false;toggle.focus();};
   d.querySelector("[data-confirm-remove]").onclick=()=>{
-   try{remove.run();d.close();update();}catch(err){$("form-error").textContent=err.message;}
+   try{remove.run();d.close();update();}catch(err){$(errorId).textContent=err.message;}
   };
  }
  d.showModal();
@@ -213,6 +214,7 @@ function setupSync(){
    latest=result;
    const message=result.detail||labels[result.state];
    if(label.textContent!==message)label.textContent=message;
+   label.dataset.syncState=result.state;
    const text=!result.signedIn?"Sign in":result.state==="ready"?"Upload budget":
     result.state==="conflict"?"Review sync":"Sign out";
    if(control.textContent!==text)control.textContent=text;
@@ -468,6 +470,7 @@ function render(){
   toolbarObserver.observe(toolbar);
   mountEntrySearch(toolbar);
   positionIncomePanel();
+  mountIncomePreview();
   sizeLedgerFooters();
  }
 }
@@ -483,23 +486,69 @@ function sizeLedgerFooters(){
  }
 }
 compactLedger.addEventListener("change",sizeLedgerFooters);
-let incomeExpanded=null;
+let incomeExpanded=false;
+const hoverIncome=matchMedia("(hover: hover) and (pointer: fine)");
 function positionIncomePanel(){
  const panel=$("household-income-panel");
- if(!panel)return;
- const layout=panel.parentElement;
+ const layout=$("cash-flow-timeline")?.closest(".entries-layout");
+ if(!panel||!layout)return;
  const wide=wideIncomeLayout.matches;
- const expanded=incomeExpanded??wide;
+ const toolbar=$("expenses-toolbar");
  if(wide&&layout.lastElementChild!==panel)layout.append(panel);
- if(!wide&&layout.firstElementChild!==panel)layout.prepend(panel);
- layout.toggleAttribute("data-income-collapsed",!expanded);
+ if(!wide&&toolbar.nextElementSibling!==panel)toolbar.after(panel);
+ layout.toggleAttribute("data-income-expanded",incomeExpanded);
  const toggle=$("household-income-toggle");
- const label=(expanded?"Collapse":"Expand")+" Household income";
- toggle.setAttribute("aria-expanded",String(expanded));
+ const label=(incomeExpanded?"Close":"Open")+" Household income";
+ toggle.setAttribute("aria-expanded",String(incomeExpanded));
  toggle.setAttribute("aria-label",label);
  toggle.title=label;
- $("household-income-content").hidden=!expanded;
+ panel.hidden=!incomeExpanded;
+ if(incomeExpanded)$("household-income-preview").hidden=true;
 }
+function mountIncomePreview(){
+ const toggle=$("household-income-toggle");
+ const preview=$("household-income-preview");
+ const area=toggle.parentElement;
+ let timer;
+ let over=false;
+ let focused=false;
+ const dismiss=()=>{
+  clearTimeout(timer);
+  preview.hidden=true;
+ };
+ const openSoon=()=>{
+  if(incomeExpanded||!hoverIncome.matches)return;
+  clearTimeout(timer);
+  timer=setTimeout(()=>{
+   if(area.isConnected&&!incomeExpanded&&(over||focused))preview.hidden=false;
+  },180);
+ };
+ area.addEventListener("pointerenter",event=>{
+  if(event.pointerType!=="mouse")return;
+  over=true;
+  openSoon();
+ });
+ area.addEventListener("pointerleave",()=>{
+  over=false;
+  if(!focused)dismiss();
+ });
+ toggle.addEventListener("focus",()=>{
+  focused=toggle.matches(":focus-visible");
+  if(focused)openSoon();
+ });
+ toggle.addEventListener("blur",()=>{
+  focused=false;
+  if(!over)dismiss();
+ });
+ toggle.addEventListener("click",dismiss);
+}
+document.addEventListener("keydown",event=>{
+ const preview=$("household-income-preview");
+ if(event.key==="Escape"&&preview&&!preview.hidden){
+  preview.hidden=true;
+  event.preventDefault();
+ }
+});
 wideIncomeLayout.addEventListener("change",positionIncomePanel);
 const collapsedIncome=new Set();
 const densities=["Airy","Standard","Compact"];
@@ -912,11 +961,18 @@ function entries(m,allReports){
  if(incomeRows.some(({row:r})=>!incomePerson(r)))owners.push("");
  const next=nextMonth(keys().at(-1));
  const nextPayments=draftMonth(state,next).rows.filter(isIncome).sort(byPayday);
- const income='<section class="income-panel" id="household-income-panel" aria-labelledby="household-income-heading">'+
+ const upcomingIncome=currencies.flatMap(cc=>current[cc].events
+  .filter(event=>event.type==="income"&&event.mode==="plan"&&event.stays&&event.due&&event.due>=today&&event.plan!==0)
+  .map(event=>({...event,cc}))).sort(byPayday).slice(0,3);
+ const incomePreview='<div id="household-income-preview" class="income-preview" hidden><strong>Upcoming income</strong>'+
+  (upcomingIncome.length?'<ul>'+upcomingIncome.map(event=>'<li><div><span>'+esc(event.name)+'</span><small>'+paydayLabel(event.due)+'</small></div>'+
+   '<b>'+cash(event.plan,event.cc)+'</b></li>').join("")+'</ul>':'<p class="muted">No upcoming income this month.</p>')+'</div>';
+ const incomeToggle='<div class="income-preview-anchor"><button type="button" id="household-income-toggle" class="tertiary" aria-expanded="false" aria-controls="household-income-panel" aria-label="Open Household income">'+
+  '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M15 5v14"/></svg></button>'+incomePreview+'</div>';
+ const plus='<span class="create-icon" aria-hidden="true">+</span> ';
+ const income='<section class="income-panel" id="household-income-panel" aria-labelledby="household-income-heading" hidden>'+
  '<div class="income-column-heading"><h2 id="household-income-heading">Household income</h2>'+
- '<button type="button" id="household-income-toggle" class="tertiary" aria-expanded="false" aria-controls="household-income-content" aria-label="Expand Household income"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>'+
- '<div id="household-income-content" hidden><div class="section-heading income-heading">'+
- (m.closed?"":button("Add income","add:income","primary"))+'</div>'+
+ (m.closed?"":button(plus+"Add income","add:income","tertiary"))+'</div>'+
  (m.closed?"":'<div class="actions income-source-actions">'+
  '<details class="income-settings"><summary>Income settings <span class="disclosure-icon" aria-hidden="true"></span></summary><div class="income-settings-panel">'+
  button('<strong>Household members</strong><small>Add people who receive income.</small>',"household-members")+
@@ -951,7 +1007,7 @@ function entries(m,allReports){
     return '<section class="income-source"><h4>'+title+'</h4>'+scheduleRows+
      (rows.length?'<ul class="income-list">'+rows.map(incomeRow).join("")+'</ul>':'<p class="muted">No income from this source this month.</p>')+'</section>';
    }).join("")+(sources.length?"":'<p class="muted">No income entered this month.</p>')+'</details>';
- }).join("")+'</div></div></section>';
+ }).join("")+'</div></section>';
  const groups=[["usd",countryHeading("USD"),r=>r.kind!=="transfer"&&r.cc==="USD"],["cop",countryHeading("COP"),r=>r.kind!=="transfer"&&r.cc==="COP"],["remittances",'<span class="entry-heading-icon" aria-hidden="true">'+movement("remittance","Remittances",true)+'</span> Remittances · USD to COP',r=>r.kind==="transfer"]];
  const firstMovement=(record,cc)=>record.movements[cc]?.[0]??
   record.movements.USD?.find(item=>!item.fee)??record.movements.COP?.[0]??record.movements.USD?.[0];
@@ -1062,7 +1118,8 @@ function entries(m,allReports){
    (!closed&&!payment.actual?button("Record","record-card:"+source.row.id,"tertiary"):"")+'</div>',"—",""
   ],cc.toLowerCase(),[source.row.cardPlan.name,"card payment",source.row.name,cc],payment.date===today,{date:payment.date,id});
  };
- return '<a href="#cash-flow-timeline" class="mobile-timeline-jump">Jump to cash flow</a><div class="movement-legend" role="group" aria-label="Entry type legend"><span class="movement-legend-title">Legend</span>'+movement("income","Income",false,"in")+movement("expense","Expense",false,"out")+movement("remittance","Remittance",false,"between currencies")+'</div><div class="entries-layout"><section class="expenses-panel" id="cash-flow-timeline" aria-labelledby="cash-flow-heading" tabindex="-1" data-density="'+tableDensity.toLowerCase()+'"><div class="expenses-toolbar" id="expenses-toolbar"><div class="expenses-toolbar-box"><div class="split-head"><h2 id="cash-flow-heading">Cash flow timeline</h2>'+(m.closed?"":'<div class="actions">'+button("Add expense","add:expense","primary")+'<button type="button" data-plan-remittance>Add remittance</button>'+button("Manage cards","cards","tertiary")+'</div>')+'</div>'+
+ return '<a href="#cash-flow-timeline" class="mobile-timeline-jump">Jump to cash flow</a><div class="movement-legend" role="group" aria-label="Entry type legend"><span class="movement-legend-title">Legend</span>'+movement("income","Income",false,"in")+movement("expense","Expense",false,"out")+movement("remittance","Remittance",false,"between currencies")+'</div><div class="entries-layout"><section class="expenses-panel" id="cash-flow-timeline" aria-labelledby="cash-flow-heading" tabindex="-1" data-density="'+tableDensity.toLowerCase()+'"><div class="expenses-toolbar" id="expenses-toolbar"><div class="expenses-toolbar-box"><div class="split-head"><h2 id="cash-flow-heading">Cash flow timeline</h2><div class="actions">'+
+ (m.closed?"":button(plus+"Add expense","add:expense","primary")+'<button type="button" data-plan-remittance>Plan remittance</button>')+incomeToggle+'</div></div>'+
  '<div class="entry-search" role="search" aria-label="Search this month’s entries"><div class="entry-search-field">'+
  '<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5"/><path d="m12 12 4 4" stroke-linecap="round"/></svg>'+
  '<input type="search" id="entry-search" aria-label="Search this month’s entries" placeholder="Search income and expenses" value="'+esc(entryQuery)+'">'+
@@ -1346,7 +1403,7 @@ function entry(old={},kind=old.kind,quotedDraft=false,focusPayment=false){
  (r.kind==="expense"?'<label class="full autopay-field"><span><input type="checkbox" name="autopay" '+(r.autopay?"checked":"")+'> Autopay</span><small>Marks an automatic payment. Clear it once it posts.</small></label>':"")+
  '</div><p class="form-hint">A date puts the entry on the timeline. A repeat schedule also creates future occurrences.</p></fieldset>'+
  (expense?'<fieldset class="form-section"><legend>Coverage</legend><div class="fields">'+
-  (canEditPayment?'<label>Pay with<select name="paymentCard">'+coverageOptions(cc,selectedPayment,r.cardPlan?.name)+'</select></label>':
+  (canEditPayment?'<label>Pay with<select name="paymentCard">'+coverageOptions(cc,selectedPayment,r.cardPlan?.name)+'</select></label><button type="button" class="tertiary card-picker-shortcut" data-manage-picker-cards>Manage cards</button>':
    '<p class="full"><strong>Pay with</strong> · '+esc(r.cardPlan?.name??"Cash")+'</p>')+
   '</div><p class="form-hint">'+(canEditPayment?
    (r.actual===null?"Choosing a card or credit line shifts its share of this expense out of projected cash.":"Correcting the payment method updates Cash Left and keeps the posted date and amount.")+
@@ -1420,6 +1477,10 @@ function entry(old={},kind=old.kind,quotedDraft=false,focusPayment=false){
    fields.paymentCard.innerHTML=coverageOptions(fields.cc.value,sameCurrency?selectedPayment:"Cash",
     sameCurrency?r.cardPlan?.name:undefined);
   });
+  $("dialog").querySelector("[data-manage-picker-cards]").onclick=()=>manageCards(()=>{
+   const selected=fields.paymentCard.value;
+   fields.paymentCard.innerHTML=coverageOptions(fields.cc.value,selected,selected);
+  });
   if(focusPayment)fields.paymentCard.focus();
  }
  if(quotedDraft){
@@ -1486,6 +1547,29 @@ function entry(old={},kind=old.kind,quotedDraft=false,focusPayment=false){
   };
  }
 }
+function manageCards(onSaved){
+  const accountFields=[
+   ["cards","US · USD credit cards"],
+   ["colombiaCards","COL · COP credit cards"],
+   ["colombiaCreditLines","COL · COP credit lines"]
+  ];
+  const dialog=onSaved?$("card-settings-dialog"):$("dialog");
+  form("Manage cards",'<p class="form-hint">Enter one nickname per line. Existing expenses keep their selected payment method.</p>'+
+   accountFields.map(([key,label])=>'<label>'+label+'<textarea name="'+key+'" rows="3">'+esc((state[key]??[]).join("\n"))+'</textarea></label>').join(""),d=>{
+   const lists=Object.fromEntries(accountFields.map(([key])=>
+    [key,[...new Set(d.get(key).split(/\r?\n/).map(name=>name.trim()).filter(Boolean))]]));
+   if(Object.values(lists).flat().some(name=>name.length>80||name.toLowerCase()==="cash"))
+    throw Error("Use nicknames of up to 80 characters, excluding Cash.");
+   if(lists.colombiaCards.some(name=>lists.colombiaCreditLines.some(line=>line.toLowerCase()===name.toLowerCase())))
+    throw Error("Use distinct nicknames for Colombia credit cards and credit lines.");
+   Object.assign(state,lists);
+   if(onSaved){
+    save();
+    onSaved();
+    return false;
+   }
+  },"Save",null,"primary",dialog);
+ }
 function action(raw){
  const [a,arg,side,ruleId]=raw.split(":"), m=state.months[month];
  if((a==="skip-transfer"||a==="restore-transfer")&&m&&!m.closed){
@@ -1584,23 +1668,7 @@ function action(raw){
     state.months[k]=draft;month=k;tab="Overview";
    },"Create month");return;
  }
- if(a==="cards"){
-  const accountFields=[
-   ["cards","US · USD credit cards"],
-   ["colombiaCards","COL · COP credit cards"],
-   ["colombiaCreditLines","COL · COP credit lines"]
-  ];
-  form("Manage cards",'<p class="form-hint">Enter one nickname per line. Existing expenses keep their selected payment method.</p>'+
-   accountFields.map(([key,label])=>'<label>'+label+'<textarea name="'+key+'" rows="3">'+esc((state[key]??[]).join("\n"))+'</textarea></label>').join(""),d=>{
-   const lists=Object.fromEntries(accountFields.map(([key])=>
-    [key,[...new Set(d.get(key).split(/\r?\n/).map(name=>name.trim()).filter(Boolean))]]));
-   if(Object.values(lists).flat().some(name=>name.length>80||name.toLowerCase()==="cash"))
-    throw Error("Use nicknames of up to 80 characters, excluding Cash.");
-   if(lists.colombiaCards.some(name=>lists.colombiaCreditLines.some(line=>line.toLowerCase()===name.toLowerCase())))
-    throw Error("Use distinct nicknames for Colombia credit cards and credit lines.");
-   Object.assign(state,lists);
-  });return;
- }
+ if(a==="cards"){manageCards();return;}
  if(a==="cover-card"&&m&&!m.closed){
   const r=m.rows.find(row=>row.id===arg);
   if(r&&canCorrectCoverage(r))entry(r,"expense",false,true);
@@ -1793,7 +1861,7 @@ function action(raw){
 document.addEventListener("click",e=>{
  const incomeToggle=e.target.closest("#household-income-toggle");
  if(incomeToggle){
-  incomeExpanded=incomeToggle.getAttribute("aria-expanded")!=="true";
+  incomeExpanded=!incomeExpanded;
   positionIncomePanel();
   return;
  }
@@ -1839,7 +1907,7 @@ document.addEventListener("click",e=>{
  if(b.hasAttribute("data-income-person")){entry({incomeOwner:b.dataset.incomePerson},"income");return;}
  if(b.dataset.inline){editCell(b);return;}
  if(b.dataset.action){
-  const menu=b.closest(".month-actions-menu,.income-settings");
+  const menu=b.closest(".month-actions-menu,.income-settings,.budget-settings");
   if(menu){menu.open=false;menu.querySelector("summary").focus({preventScroll:true});}
   action(b.dataset.action);
  }
@@ -1877,10 +1945,10 @@ document.addEventListener("change",e=>{
  selected=e.target.checked?[...selected,id]:selected.filter(x=>x!==id);render();
 });
 document.addEventListener("click",e=>{
- for(const menu of document.querySelectorAll(".month-toolbar details[open],.income-settings[open]"))if(!menu.contains(e.target))menu.open=false;
+ for(const menu of document.querySelectorAll(".month-toolbar details[open],.income-settings[open],.budget-settings[open]"))if(!menu.contains(e.target))menu.open=false;
 });
 document.addEventListener("keydown",e=>{
- const menu=e.target.closest(".month-toolbar details[open],.income-settings[open]");
+ const menu=e.target.closest(".month-toolbar details[open],.income-settings[open],.budget-settings[open]");
  if(e.key==="Escape"&&menu){e.preventDefault();menu.open=false;menu.querySelector("summary").focus();}
 });
 $("import").onclick=()=>$("file").click();
