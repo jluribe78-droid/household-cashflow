@@ -384,7 +384,8 @@ function render(){
  closeEntryHelp();
  toolbarObserver.disconnect();
  const all=keys(), latest=all.at(-1);
- $("backup-actions").hidden=shortfallDemo||!latest;
+ $("backup-actions").hidden=shortfallDemo;
+ $("export").hidden=!latest;
  $("months").classList.toggle("month-toolbar",Boolean(latest));
  $("months").innerHTML=monthSwitcher(all);
  $("opening-balances").hidden=!latest;
@@ -1158,9 +1159,9 @@ function entries(m,allReports){
    .map(r=>r.skipped?skippedTransfer(r):excludedTransfer(r)).join(""):"");
   const tableLabel={usd:"United States cash flow timeline",cop:"Colombia cash flow timeline",remittances:"Remittances table"}[group];
   const heading='<h3 id="expenses-'+group+'" tabindex="-1">'+title+'</h3>';
-  return '<div class="entry-group" data-entry-group="'+group+'">'+
-   (todayInTimeline?'<div class="entry-group-heading">'+heading+'<a class="timeline-today" data-jump-today href="#today-'+group+
-    '" aria-label="Jump to today in '+cc+'">Today <time datetime="'+today+'">'+paydayLabel(today)+'</time></a></div>':heading)+
+  const todayLink=todayInTimeline?'<a class="timeline-today" data-jump-today href="#today-'+group+
+   '" aria-label="Jump to today in '+cc+'">Today <time datetime="'+today+'">'+paydayLabel(today)+'</time></a>':"";
+  return '<div class="entry-group" data-entry-group="'+group+'"><div class="entry-group-heading sticky-entry-heading">'+heading+todayLink+'</div>'+
    (!closed&&group!=="remittances"&&forecasts[group.toUpperCase()].incomplete?'<p class="muted cop-expense-reference">Upcoming balances are estimates. Undated entries are excluded from the timeline. Missing amounts can leave later balances blank.</p>':"")+
   (group==="cop"&&rows&&!closed?'<p class="muted cop-expense-reference" id="cop-expense-reference"></p>':"")+
    (group==="remittances"&&!m.closed?plannerMarkup(projection,expenseDefault):"")+
