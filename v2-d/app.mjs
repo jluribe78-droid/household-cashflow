@@ -60,7 +60,7 @@ const firstScheduledDate=(rule,start)=>{
 };
 const byPayday=(a,b)=>a.due.localeCompare(b.due);
 const localDay=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");};
-const entryAnchor=()=>["#cash-flow-timeline","#expenses-usd","#expenses-cop","#expenses-remittances"].includes(location.hash)?location.hash.slice(1):"";
+const entryAnchor=()=>["#cash-flow-timeline","#expenses-usd","#expenses-cop","#expenses-remittances","#today-usd","#today-cop"].includes(location.hash)?location.hash.slice(1):"";
 let referenceRate=null, referenceRequest=null, referenceChecked=0, referenceDay="";
 const postingTrmRequests=new Map();
 const postingTrmRates=new Map();
@@ -586,6 +586,7 @@ function mountEntrySearch(toolbar){
  const feedback=$("entry-search-results");
  const rows=[...toolbar.parentElement.querySelectorAll("[data-search-text]")];
  const searchable=rows.map(row=>[row,normalizeSearch(row.dataset.searchText)]);
+ const todayDividers=toolbar.parentElement.querySelectorAll("[data-today-divider]");
  const filter=()=>{
   entryQuery=input.value;
   const terms=normalizeSearch(entryQuery).trim().split(/\s+/).filter(Boolean);
@@ -602,6 +603,15 @@ function mountEntrySearch(toolbar){
      lastDayByTable.set(table,day);
     }
    }
+  }
+  for(const divider of todayDividers){
+   const group=divider.closest(".entry-group");
+   const anchor="today-"+group.dataset.entryGroup;
+   const firstToday=group.querySelector(".timeline-row[data-today]:not([hidden])");
+   const previous=$(anchor);
+   if(previous)previous.removeAttribute("id");
+   divider.hidden=Boolean(firstToday);
+   (firstToday??divider).id=anchor;
   }
   clear.hidden=!input.value;
   feedback.textContent=terms.length?
@@ -996,7 +1006,6 @@ function entries(m,allReports){
  '<p id="entry-search-results" class="muted" role="status"></p></div>'+
  '<div class="timeline-controls"><nav class="entry-jump-links" aria-label="In this section"><span>In this section</span>'+currencyJump("USD","United States")+currencyJump("COP","Colombia")+
  '<a href="#expenses-remittances" aria-label="Remittances"><span aria-hidden="true">'+movement("remittance","",true)+'</span><span class="entry-jump-detail">Remittances</span></a></nav><div class="timeline-display-controls">'+
- (today.startsWith(month)?'<span class="timeline-today"><strong>Today</strong> <time datetime="'+today+'">'+paydayLabel(today)+'</time></span>':"")+
  '<label class="density-control">Density <select id="table-density">'+options(densities,tableDensity)+'</select></label></div></div>'+
  '</div></div>'+
  groups.map(([group,title,include])=>{
@@ -1012,10 +1021,25 @@ function entries(m,allReports){
   if(group==="usd")for(const r of m.rows.filter(row=>row.excludedFromForecast&&!row.skipped)){
    transferRows.push({movements:{USD:[{date:r.due,priority:1,order:Number.MAX_SAFE_INTEGER}]},markup:excludedUsdTransfer(r)});
   }
-  const rows=[...entries,...paymentRows,...transferRows].sort((a,b)=>byDate(a,b,cc)).map(record=>record.markup??renderRow(record)).join("")+
-   (group==="remittances"?m.rows.filter(r=>r.skipped||r.excludedFromForecast).map(r=>r.skipped?skippedTransfer(r):excludedTransfer(r)).join(""):"");
+  const sorted=[...entries,...paymentRows,...transferRows].sort((a,b)=>byDate(a,b,cc));
+  const rowMarkup=sorted.map(record=>record.markup??renderRow(record));
+  const todayInTimeline=group!=="remittances"&&today.startsWith(month);
+  if(todayInTimeline){
+   const boundary=sorted.findIndex(record=>{
+    const date=firstMovement(record,cc).date;
+    return !date||date>=today;
+   });
+   rowMarkup.splice(boundary<0?rowMarkup.length:boundary,0,
+    '<tr class="today-divider" data-today-divider role="row" tabindex="-1"><td role="cell" colspan="'+
+    timelineColumns(group).length+'"><strong>Today</strong> <time datetime="'+today+'">'+paydayLabel(today)+'</time></td></tr>');
+  }
+  const rows=rowMarkup.join("")+(group==="remittances"?m.rows.filter(r=>r.skipped||r.excludedFromForecast)
+   .map(r=>r.skipped?skippedTransfer(r):excludedTransfer(r)).join(""):"");
   const tableLabel={usd:"United States cash flow timeline",cop:"Colombia cash flow timeline",remittances:"Remittances table"}[group];
-  return '<div class="entry-group" data-entry-group="'+group+'"><h3 id="expenses-'+group+'" tabindex="-1">'+title+'</h3>'+
+  const heading='<h3 id="expenses-'+group+'" tabindex="-1">'+title+'</h3>';
+  return '<div class="entry-group" data-entry-group="'+group+'">'+
+   (todayInTimeline?'<div class="entry-group-heading">'+heading+'<a class="timeline-today" data-jump-today href="#today-'+group+
+    '" aria-label="Jump to today in '+cc+'">Today <time datetime="'+today+'">'+paydayLabel(today)+'</time></a></div>':heading)+
    (!closed&&group!=="remittances"&&forecasts[group.toUpperCase()].incomplete?'<p class="muted cop-expense-reference">Upcoming balances are estimates. Undated entries are excluded from the timeline. Missing amounts can leave later balances blank.</p>':"")+
   (group==="cop"&&rows&&!closed?'<p class="muted cop-expense-reference" id="cop-expense-reference"></p>':"")+
    (group==="remittances"&&!m.closed?plannerMarkup(projection,expenseDefault):"")+
@@ -1732,6 +1756,16 @@ document.addEventListener("click",e=>{
   const target=entry||$(overviewLink.hash.slice(1));
   target?.focus({preventScroll:true});
   target?.scrollIntoView(entry?{block:"center",inline:"nearest"}:undefined);
+  return;
+ }
+ const todayJump=e.target.closest("[data-jump-today]");
+ if(todayJump&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&!e.defaultPrevented){
+  const target=$(todayJump.hash.slice(1));
+  if(target){
+   e.preventDefault();
+   target.focus({preventScroll:true});
+   target.scrollIntoView({block:"start",inline:"nearest"});
+  }
   return;
  }
  const jump=e.target.closest(".entry-jump-links a, .mobile-timeline-jump, .timeline-row a[href=\"#expenses-remittances\"]");
