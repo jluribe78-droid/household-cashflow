@@ -631,11 +631,11 @@ function mountEntrySearch(toolbar){
  filter();
 }
 function timelineRow(cells,group,searchTerms,isToday,agenda){
- const agendaAttributes=agenda?' data-agenda-date="'+esc(agenda.date)+'" data-entry-row="'+esc(agenda.id)+'"':"";
+ const agendaAttributes=agenda?' data-agenda-date="'+esc(agenda.date)+'" data-entry-row="'+esc(agenda.id)+'"'+(agenda.receipt?' data-cop-receipt':''):"";
  return '<tr class="timeline-row" role="row" tabindex="-1"'+agendaAttributes+' data-search-text="'+esc(searchTerms.filter(Boolean).join(" "))+'"'+(isToday?" data-today":"")+'>'+cells.map((content,index)=>{
   const label=timelineColumns(group)[index][0];
   const attention=label==="Coverage"&&agenda?.coverageNeedsAttention?' data-coverage-attention':"";
-  if(label==="Actions"&&agenda){
+  if(label==="Actions"&&agenda&&!agenda.receipt){
    content+='<button type="button" class="tertiary agenda-details" aria-expanded="false" aria-label="'+
     esc("Details for "+searchTerms[0])+'"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>';
   }
@@ -937,21 +937,31 @@ function entries(m,allReports){
   ' '+copEstimate(copExpenses,"USD estimate for Colombia expenses")+'</p></div>'+
   button("Use expense subtotal","subtotal-transfer","tertiary")+'</div>':"";
 
- const renderTransferMovement=(r,event,cc)=>{
-  const kind=event.fee?"Transfer fee":cc==="USD"?"USD sent":"COP received";
-  const label=event.actual?kind:cc==="USD"?(event.fee?"Expected transfer fee":"Expected USD sent"):"Expected COP receipt";
+ const renderCopReceipt=(r,event)=>{
+  const label=event.actual?"Remittance received":"Expected remittance";
+  const date=event.date;
+  const arrival=date?'<time datetime="'+esc(date)+'">'+esc(paydayLabel(date))+'</time>'+todayLabel(date):"—";
+  return timelineRow([
+   '<a href="#expenses-remittances">'+label+'</a>',
+   movement("remittance",label,true),arrival,tone(cash(event.amount,"COP"),"remittance"),
+   "—","—","—","—","—"
+  ],"cop",[r.name,label,"remittance","COP"],date===today,{date,id:r.id,receipt:true});
+ };
+ const renderUsdTransfer=(r,event)=>{
+  const kind=event.fee?"Transfer fee":"USD sent";
+  const label=event.actual?kind:event.fee?"Expected transfer fee":"Expected USD sent";
   const date=event.date;
   const schedule=scheduleCell(r,date,event.actual,"",true);
-  const point=forecasts[cc].movementBalances.get(event);
+  const point=forecasts.USD.movementBalances.get(event);
   return timelineRow([
    '<div class="transfer-item"><strong>'+esc(r.name)+'</strong><small>'+label+'</small></div>'+
-    (cc==="USD"&&!event.fee&&editable(r)&&canSkipRemittance(r)?coverageCue(r):""),
+    (!event.fee&&editable(r)&&canSkipRemittance(r)?coverageCue(r):""),
    movement(event.fee?"expense":"remittance",label,true),schedule,
-   tone(cash(event.amount,cc),event.fee?"expense":"remittance")+(cc==="USD"&&!event.fee?transferEstimate(r):""),
+   tone(cash(event.amount,"USD"),event.fee?"expense":"remittance")+(!event.fee?transferEstimate(r):""),
    status(event.actual?event.amount:null,event.actual?date:"",date,event.amount),
-   cashLeft(r.id,cc,event.actual,point),"—","—",
-   !closed&&cc==="USD"&&!event.actual&&!event.fee?planRemittance(r):'<a href="#expenses-remittances">View remittances</a>'
-  ],cc.toLowerCase(),[r.name,label,"remittance",cc],date===today,{date,id:r.id});
+   cashLeft(r.id,"USD",event.actual,point),"—","—",
+   !closed&&!event.actual&&!event.fee?planRemittance(r):'<a href="#expenses-remittances">View remittances</a>'
+  ],"usd",[r.name,label,"remittance","USD"],date===today,{date,id:r.id});
  };
  const excludedUsdTransfer=r=>timelineRow([
   '<div class="transfer-item"><strong>'+esc(r.name)+'</strong>'+
@@ -1016,8 +1026,8 @@ function entries(m,allReports){
    return payment&&records.has(id.slice(0,-5))?[{movements:{[cc]:[payment]},markup:renderCardPayment(id,payment,cc)}]:[];
   }):[];
   const transferRows=forecasts[cc]?[...visible.values()].flatMap(({row,movements})=>
-   row.kind==="transfer"?(movements[cc]??[]).filter(event=>!event.fee||event.amount>0).map(event=>
-    ({movements:{[cc]:[event]},markup:renderTransferMovement(row,event,cc)})):[]):[];
+   row.kind==="transfer"?(movements[cc]??[]).filter(event=>cc==="COP"?event.amount!==0:!event.fee||event.amount>0).map(event=>
+    ({movements:{[cc]:[event]},markup:cc==="COP"?renderCopReceipt(row,event):renderUsdTransfer(row,event)})):[]):[];
   if(group==="usd")for(const r of m.rows.filter(row=>row.excludedFromForecast&&!row.skipped)){
    transferRows.push({movements:{USD:[{date:r.due,priority:1,order:Number.MAX_SAFE_INTEGER}]},markup:excludedUsdTransfer(r)});
   }

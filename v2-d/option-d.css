@@ -720,3 +720,16 @@
 @media (max-width: 980px), (max-height: 650px) {
   .expenses-panel :is(.entry-group-heading > h3, #today-usd, #today-cop) { scroll-margin-block-start: var(--space-4); }
 }
+
+@media (max-width: 640px), (max-width: 960px) and (pointer: coarse) {
+  .expenses-panel .entries-table tbody .timeline-row[data-agenda-date][data-cop-receipt] {
+    grid-template-areas: "item amount" "status status";
+    row-gap: 0;
+  }
+  .expenses-panel .entries-table tbody .timeline-row[data-cop-receipt]:not([data-agenda-start]) > [data-field="schedule"]:not([data-empty]) {
+    display: block;
+    grid-area: status;
+  }
+  .timeline-row[data-cop-receipt] [data-field="schedule"] .mobile-field-label { display: none; }
+  .expenses-panel .entries-table tbody .timeline-row[data-cop-receipt] > [data-field="actions"][data-empty] { display: none; }
+}
