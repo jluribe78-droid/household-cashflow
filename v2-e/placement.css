@@ -1,0 +1,62 @@
+.entries-layout {
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.entries-layout > .income-panel {
+  position: static;
+  max-block-size: none;
+  overflow: visible;
+  scrollbar-gutter: auto;
+  margin: 0;
+}
+.entries-layout .expenses-panel::before { display: none; }
+#household-income-heading { margin: 0; }
+#household-income-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  inline-size: 100%;
+  min-block-size: 44px;
+  padding-inline: var(--space-2);
+  font: inherit;
+  font-weight: 700;
+  text-align: start;
+  text-decoration: none;
+}
+#household-income-toggle svg { flex: none; }
+#household-income-toggle[aria-expanded="true"] svg { transform: rotate(180deg); }
+#household-income-content[hidden] { display: none; }
+#household-income-content .income-heading {
+  justify-content: flex-start;
+  margin-block-start: var(--space-2);
+}
+.expenses-panel .entries-table :is(th,td):first-child {
+  min-inline-size: 8rem;
+  overflow-wrap: normal;
+}
+.expenses-panel .entries-table td:first-child .inline-cell { overflow-wrap: break-word; }
+
+@media (min-width: 1440px) {
+  .entries-layout {
+    --income-column-width: 19rem;
+    grid-template-columns: minmax(0, 1fr) var(--income-column-width);
+    align-items: start;
+  }
+  .entries-layout[data-income-collapsed] { --income-column-width: 3.25rem; }
+  .entries-layout > .income-panel {
+    position: sticky;
+    top: var(--entries-sticky-top);
+    max-block-size: calc(100dvh - 1.7rem);
+    overflow-y: auto;
+  }
+  .entries-layout[data-income-collapsed] > .income-panel { padding: var(--space-1); }
+  [data-income-collapsed] #household-income-toggle {
+    flex-direction: column-reverse;
+    justify-content: flex-end;
+    padding: var(--space-2);
+  }
+  [data-income-collapsed] #household-income-toggle span { writing-mode: vertical-rl; }
+  [data-income-collapsed] #household-income-toggle svg { transform: rotate(90deg); }
+  #household-income-toggle[aria-expanded="true"] svg { transform: rotate(-90deg); }
+}
