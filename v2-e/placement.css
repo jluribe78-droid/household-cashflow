@@ -60,3 +60,45 @@
   [data-income-collapsed] #household-income-toggle svg { transform: rotate(90deg); }
   #household-income-toggle[aria-expanded="true"] svg { transform: rotate(-90deg); }
 }
+
+.income-column-heading { display: flex; gap: var(--space-1); align-items: center; justify-content: space-between; }
+#household-income-toggle {
+  display: inline-grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  flex: none;
+}
+#household-income-toggle:hover { background: var(--soft); }
+.ledger-row-details,
+.entries-table button.ledger-use-card { display: none; }
+
+@media (min-width: 1440px) {
+  [data-income-collapsed] #household-income-heading {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    clip-path: inset(50%);
+    overflow: hidden;
+  }
+  [data-income-collapsed] #household-income-toggle { padding: 0; }
+}
+
+@media (641px <= width <= 1600px) and (pointer: fine), (961px <= width <= 1600px) {
+  .entry-group:is([data-entry-group="usd"],[data-entry-group="cop"]) .entries-table {
+    min-inline-size: 0;
+  }
+  .entry-group:is([data-entry-group="usd"],[data-entry-group="cop"]) .entries-table :is(thead th:nth-child(7),thead th:nth-child(8),td[data-field="coverage"],td[data-field="notes"]) {
+    display: none;
+  }
+  .entries-table button.ledger-use-card { display: block; margin-inline-start: auto; padding-inline-end: 0; }
+  .ledger-row-details { display: block; margin-block-start: var(--space-1); text-align: start; }
+  .ledger-row-details summary { cursor: pointer; color: var(--accent-dark); text-align: center; }
+  .ledger-row-details dl { margin-block: var(--space-1) 0; }
+  .ledger-row-details dt { font-size: var(--type-small); font-weight: 650; }
+  .ledger-row-details dd { margin: 0 0 var(--space-2); }
+  .ledger-row-details .funding-needed { display: none; }
+  .ledger-row-details .payment-plan button.tertiary { white-space: normal; }
+  .timeline-row:has(.ledger-use-card) .ledger-row-details [data-action^="cover-card:"] { display: none; }
+}

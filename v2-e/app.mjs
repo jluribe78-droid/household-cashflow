@@ -468,9 +468,21 @@ function render(){
   toolbarObserver.observe(toolbar);
   mountEntrySearch(toolbar);
   positionIncomePanel();
+  sizeLedgerFooters();
  }
 }
 const wideIncomeLayout=matchMedia("(min-width: 1440px)");
+const compactLedger=matchMedia("(641px <= width <= 1600px) and (pointer: fine), (961px <= width <= 1600px)");
+function sizeLedgerFooters(){
+ for(const group of document.querySelectorAll('[data-entry-group="usd"],[data-entry-group="cop"]')){
+  for(const row of group.querySelectorAll("tfoot tr")){
+   row.lastElementChild.colSpan=(row.matches(".entries-closing")?3:5)-(compactLedger.matches?2:0);
+  }
+  const todayDivider=group.querySelector("[data-today-divider] > td");
+  if(todayDivider)todayDivider.colSpan=compactLedger.matches?7:9;
+ }
+}
+compactLedger.addEventListener("change",sizeLedgerFooters);
 let incomeExpanded=null;
 function positionIncomePanel(){
  const panel=$("household-income-panel");
@@ -481,7 +493,11 @@ function positionIncomePanel(){
  if(wide&&layout.lastElementChild!==panel)layout.append(panel);
  if(!wide&&layout.firstElementChild!==panel)layout.prepend(panel);
  layout.toggleAttribute("data-income-collapsed",!expanded);
- $("household-income-toggle").setAttribute("aria-expanded",String(expanded));
+ const toggle=$("household-income-toggle");
+ const label=(expanded?"Collapse":"Expand")+" Household income";
+ toggle.setAttribute("aria-expanded",String(expanded));
+ toggle.setAttribute("aria-label",label);
+ toggle.title=label;
  $("household-income-content").hidden=!expanded;
 }
 wideIncomeLayout.addEventListener("change",positionIncomePanel);
@@ -651,9 +667,15 @@ function mountEntrySearch(toolbar){
  filter();
 }
 function timelineRow(cells,group,searchTerms,isToday,agenda){
+ const compactDetails=group==="remittances"?[]:[[6,"Payment"],[7,"Notes"]]
+  .filter(([index])=>cells[index]&&cells[index]!=="—");
  const agendaAttributes=agenda?' data-agenda-date="'+esc(agenda.date)+'" data-entry-row="'+esc(agenda.id)+'"'+(agenda.receipt?' data-cop-receipt':''):"";
  return '<tr class="timeline-row" role="row" tabindex="-1"'+agendaAttributes+' data-search-text="'+esc(searchTerms.filter(Boolean).join(" "))+'"'+(isToday?" data-today":"")+'>'+cells.map((content,index)=>{
   const label=timelineColumns(group)[index][0];
+  if(label==="Actions"&&compactDetails.length){
+   content+='<details class="ledger-row-details"><summary aria-label="'+esc("Details for "+searchTerms[0])+
+    '">Details</summary><dl>'+compactDetails.map(([field,title])=>'<div><dt>'+title+'</dt><dd>'+cells[field]+'</dd></div>').join("")+'</dl></details>';
+  }
   const attention=label==="Coverage"&&agenda?.coverageNeedsAttention?' data-coverage-attention':"";
   if(label==="Actions"&&agenda&&!agenda.receipt){
    content+='<button type="button" class="tertiary agenda-details" aria-expanded="false" aria-label="'+
@@ -848,6 +870,7 @@ function entries(m,allReports){
    (incoming?'<small>COP</small>'+status(incoming.actual?incoming.amount:null,r.arrivalActual)+desktopClear(incomingClear):""):"";
   const mobileClear=outgoingClear||incomingClear?
    '<div class="timeline-mobile-clear">'+outgoingClear+incomingClear+'</div>':"";
+  const needsCard=!tx&&!income&&!outgoing?.actual&&!r.cardPlan&&editable(r)&&outgoing?.amount>0&&forecasts[cc].balances.get(r.id)?.value<0;
   const coverageNeedsAttention=!income&&(Boolean(r.cardPlan)||(!outgoing?.actual&&forecasts[cc].balances.get(r.id)?.value<0));
   const warning=tx&&outgoing&&!outgoing.actual?shortfall(r,cc):"";
   const optionalTransfer=tx&&!draft&&editable(r)&&canSkipRemittance(r)?coverageCue(r):"";
@@ -861,7 +884,7 @@ function entries(m,allReports){
    mainAmount+transferAmounts+estimate+lockedTrm+(tx?transferEstimate(r):""),
    '<div class="cleared-stack">'+(draft?'<span class="entry-status is-pending">Unscheduled draft</span>':tx?transferStatus+
     (editable(r)&&canSkipRemittance(r)?desktopClear(button("Skip this transfer","skip-transfer:"+r.id,"tertiary")):""):status(outgoing?.actual?outgoing.amount:null,r.actualDate,income?"":r.due,outgoing?.amount)+desktopClear(outgoingClear))+'</div>',
-   tx?[movements.USD?after(r,"USD"):"",movements.COP?after(r,"COP"):""].filter(Boolean).join("<br>"):after(r,cc),
+   tx?[movements.USD?after(r,"USD"):"",movements.COP?after(r,"COP"):""].filter(Boolean).join("<br>"):after(r,cc)+(needsCard?button("Use card","cover-card:"+r.id,"tertiary ledger-use-card"):""),
    ...(!tx?[income?"—":paymentPlan(r,cc,outgoing)]:[]),
    noteCell(r),
    editable(r)?mobileClear+(tx&&!draft&&canSkipRemittance(r)?
@@ -890,8 +913,8 @@ function entries(m,allReports){
  const next=nextMonth(keys().at(-1));
  const nextPayments=draftMonth(state,next).rows.filter(isIncome).sort(byPayday);
  const income='<section class="income-panel" id="household-income-panel" aria-labelledby="household-income-heading">'+
- '<h2 id="household-income-heading"><button type="button" id="household-income-toggle" class="tertiary" aria-expanded="false" aria-controls="household-income-content">'+
- '<span>Household income</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></h2>'+
+ '<div class="income-column-heading"><h2 id="household-income-heading">Household income</h2>'+
+ '<button type="button" id="household-income-toggle" class="tertiary" aria-expanded="false" aria-controls="household-income-content" aria-label="Expand Household income"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div>'+
  '<div id="household-income-content" hidden><div class="section-heading income-heading">'+
  (m.closed?"":button("Add income","add:income","primary"))+'</div>'+
  (m.closed?"":'<div class="actions income-source-actions">'+
