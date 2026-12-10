@@ -33,7 +33,7 @@ export function plannerMarkup(projection, expenseSummary) {
     '<dialog class="planner-dialog" aria-labelledby="planner-dialog-title"><div data-planner-editor></div></dialog></div>';
 }
 
-export function mountPlanner(root, period, month, { makeDraft, today, savedPlan, rememberPlan, transferFor, estimateUsd, expenseSubtotal }) {
+export function mountPlanner(root, period, month, { makeDraft, recordTransfer, today, savedPlan, rememberPlan, transferFor, estimateUsd, expenseSubtotal }) {
   const container = root.querySelector("[data-planner-editor]");
   const dialog = root.querySelector(".planner-dialog");
   const launcher = root.querySelector("[data-open-planner]");
@@ -71,7 +71,8 @@ export function mountPlanner(root, period, month, { makeDraft, today, savedPlan,
     '</div>'+
     '<div class="actions planner-dialog-actions"><button class="primary" type="submit" data-use-plan>Use this plan</button>'+
     '<button type="button" data-plan-full>Plan full transfer</button><button type="button" class="tertiary" data-show-quotes>Compare quotes</button>'+
-    '<button type="button" class="tertiary" data-cancel-plan>Cancel</button></div></form>' +
+    '<button type="button" class="tertiary" data-cancel-plan>Cancel</button></div>'+
+    '<button type="button" class="tertiary" data-record-transfer>Record a separate transfer</button></form>' +
     '<div class="planner-quotes" hidden><h4>Compare provider quotes</h4><p class="muted">Check each provider using the same payment and delivery method, then enter the checkout totals.</p>' +
     '<div class="planner-providers">' + providers.map(([name, href]) =>
       '<form class="planner-provider" aria-label="' + name + '"><h4>' + name + '</h4>' +
@@ -138,6 +139,10 @@ export function mountPlanner(root, period, month, { makeDraft, today, savedPlan,
   launcher.onclick=openPlanner;
   for(const trigger of root.closest(".expenses-panel").querySelectorAll("[data-plan-remittance]"))trigger.onclick=openPlanner;
   container.querySelector("[data-cancel-plan]").onclick=()=>dialog.close();
+  container.querySelector("[data-record-transfer]").onclick=()=>{
+    dialog.close();
+    recordTransfer();
+  };
   dialog.addEventListener("close",()=>{
     if (!applied && editingSnapshot) {
       controls.forEach((input,i)=>Object.assign(input,editingSnapshot[i]));

@@ -6,7 +6,7 @@ import { budgetSync } from "./sync-controller.mjs";
 import { defaultSchoolPay, schoolEstimatePrefix } from "./school-paycheck.mjs";
 import { entryForecast } from "./entry-forecast.mjs?preview=cash-rules";
 import { copProjection, copCoverageWithoutNewFunds } from "./remittance-planner.mjs?preview=cash-rules";
-import { plannerMarkup, mountPlanner } from "./remittance-ui.mjs?preview=simple-remittance";
+import { plannerMarkup, mountPlanner } from "./remittance-ui.mjs?preview=planner-entry-point";
 import { getReferenceRate, trmDay, trmSource } from "./reference-rate.mjs";
 import {validatePostingChange, reviewMonth, monthCsv} from "./ledger.mjs?preview=remittance-forecast-choice";
 import {blank,row,id,restore,report,canSkipRemittance,draftMonth,nextMonth,netEstimate,applyScenario,schedules,currencies,generated,occurrences,incomeGroups,incomeSource,incomeSources,incomePerson,markerCadence,seedSpouseForecast,backupPaycheckEstimate,refreshSchoolEstimates,usesSchoolCalendar} from "./model.mjs?preview=monthly-funding-decision";
@@ -455,6 +455,7 @@ function render(){
    updateRemittanceCoverage(summary.COP,plan,provisional);
    if(save())void sync?.reconcile();
   },
+  recordTransfer:()=>entry({note:""},"transfer"),
   makeDraft:(draft,concerns,transferId)=>{
    const existing=m.rows.find(r=>r.id===transferId&&canSkipRemittance(r));
    entry({...existing,...draft,excludedFromForecast:undefined,note:concerns.join(" · ")},"transfer",true);
@@ -1019,7 +1020,7 @@ function entries(m,allReports){
    (!closed&&!payment.actual?button("Record","record-card:"+source.row.id,"tertiary"):"")+'</div>',"—",""
   ],cc.toLowerCase(),[source.row.cardPlan.name,"card payment",source.row.name,cc],payment.date===today,{date:payment.date,id});
  };
- return '<a href="#cash-flow-timeline" class="mobile-timeline-jump">Jump to cash flow</a><div class="movement-legend" role="group" aria-label="Entry type legend"><span class="movement-legend-title">Legend</span>'+movement("income","Income",false,"in")+movement("expense","Expense",false,"out")+movement("remittance","Remittance",false,"between currencies")+'</div><div class="entries-layout">'+income+'<section class="expenses-panel" id="cash-flow-timeline" aria-labelledby="cash-flow-heading" tabindex="-1" data-density="'+tableDensity.toLowerCase()+'"><div class="expenses-toolbar" id="expenses-toolbar"><div class="expenses-toolbar-box"><div class="split-head"><h2 id="cash-flow-heading">Cash flow timeline</h2>'+(m.closed?"":'<div class="actions">'+button("Add expense","add:expense","primary")+button("Add remittance","add:transfer")+button("Manage cards","cards","tertiary")+'</div>')+'</div>'+
+ return '<a href="#cash-flow-timeline" class="mobile-timeline-jump">Jump to cash flow</a><div class="movement-legend" role="group" aria-label="Entry type legend"><span class="movement-legend-title">Legend</span>'+movement("income","Income",false,"in")+movement("expense","Expense",false,"out")+movement("remittance","Remittance",false,"between currencies")+'</div><div class="entries-layout">'+income+'<section class="expenses-panel" id="cash-flow-timeline" aria-labelledby="cash-flow-heading" tabindex="-1" data-density="'+tableDensity.toLowerCase()+'"><div class="expenses-toolbar" id="expenses-toolbar"><div class="expenses-toolbar-box"><div class="split-head"><h2 id="cash-flow-heading">Cash flow timeline</h2>'+(m.closed?"":'<div class="actions">'+button("Add expense","add:expense","primary")+'<button type="button" data-plan-remittance>Add remittance</button>'+button("Manage cards","cards","tertiary")+'</div>')+'</div>'+
  '<div class="entry-search" role="search" aria-label="Search this month’s entries"><div class="entry-search-field">'+
  '<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5"/><path d="m12 12 4 4" stroke-linecap="round"/></svg>'+
  '<input type="search" id="entry-search" aria-label="Search this month’s entries" placeholder="Search income and expenses" value="'+esc(entryQuery)+'">'+
@@ -1114,6 +1115,7 @@ function removal(r){
    if(m.closed)throw Error("Reopen the entry month before removing this entry.");
    validatePostingChange(state.months,r,null,localDay());
    m.rows=m.rows.filter(item=>item.id!==r.id);
+   if(m.remittancePlan?.transferId===r.id)delete m.remittancePlan;
   }
  };
 }
