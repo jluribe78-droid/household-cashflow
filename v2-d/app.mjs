@@ -6,7 +6,7 @@ import { budgetSync } from "./sync-controller.mjs";
 import { defaultSchoolPay, schoolEstimatePrefix } from "./school-paycheck.mjs";
 import { entryForecast } from "./entry-forecast.mjs?preview=cash-rules";
 import { copProjection, copCoverageWithoutNewFunds } from "./remittance-planner.mjs?preview=cash-rules";
-import { plannerMarkup, mountPlanner } from "./remittance-ui.mjs?preview=visual-refresh";
+import { plannerMarkup, mountPlanner } from "./remittance-ui.mjs?preview=remittance-layout";
 import { getReferenceRate, trmDay, trmSource } from "./reference-rate.mjs";
 import {validatePostingChange, reviewMonth, monthCsv} from "./ledger.mjs?preview=remittance-forecast-choice";
 import {blank,row,id,restore,report,canSkipRemittance,draftMonth,nextMonth,netEstimate,applyScenario,schedules,currencies,generated,occurrences,incomeGroups,incomeSource,incomeSources,incomePerson,markerCadence,seedSpouseForecast,backupPaycheckEstimate,refreshSchoolEstimates,usesSchoolCalendar} from "./model.mjs?preview=monthly-funding-decision";
@@ -811,7 +811,7 @@ function entries(m,allReports){
    '<div class="timeline-mobile-clear">'+outgoingClear+incomingClear+'</div>':"";
   const coverageNeedsAttention=!income&&(Boolean(r.cardPlan)||(!outgoing?.actual&&forecasts[cc].balances.get(r.id)?.value<0));
   const warning=tx&&outgoing&&!outgoing.actual?shortfall(r,cc):"";
-  const optionalTransfer=tx&&editable(r)&&canSkipRemittance(r)?coverageCue(r)+transferEstimate(r):"";
+  const optionalTransfer=tx&&editable(r)&&canSkipRemittance(r)?coverageCue(r):"";
   return timelineRow([
    "<strong>"+inline(r,"name","name")+"</strong>"+warning+optionalTransfer+
    (income?'<small>'+inline(r,"incomeOwner","household member",esc(incomePerson(r)||"Unassigned"))+' · '+esc(streamName(incomeSource(r)))+'</small>':"")+(schoolEstimated(r)&&r.actual===null?'<small>School estimate</small>':"")+
@@ -819,7 +819,7 @@ function entries(m,allReports){
    (r.category?"<small>"+inline(r,"category","category")+"</small>":"")+(tx&&r.provider?"<small>"+esc(r.provider)+"</small>":""),
    movement(color,tx?"Remittance from USD to COP":income?"Income":"Expense",true),
    scheduleCell(r,date,(outgoing??fee??incoming)?.actual,arrivalLabel),
-   mainAmount+transferAmounts+estimate+lockedTrm,
+   mainAmount+transferAmounts+estimate+lockedTrm+(tx?transferEstimate(r):""),
    '<div class="cleared-stack">'+(tx?transferStatus+
     (editable(r)&&canSkipRemittance(r)?desktopClear(button("Skip this transfer","skip-transfer:"+r.id,"tertiary")):""):status(outgoing?.actual?outgoing.amount:null,r.actualDate,income?"":r.due,outgoing?.amount)+desktopClear(outgoingClear))+'</div>',
    tx?[movements.USD?after(r,"USD"):"",movements.COP?after(r,"COP"):""].filter(Boolean).join("<br>"):after(r,cc),
@@ -901,10 +901,10 @@ function entries(m,allReports){
  const transferEstimate=r=>{
   const {full,fullUsd}=confirmedPlan(r)??{};
   if(full==null)return "";
-  const estimate=fullUsd!=null?" · ≈ "+cash(fullUsd,"USD"):"";
-  return '<div class="transfer-item"><small>Full transfer estimate · '+cash(full,"COP")+estimate+'</small></div>';
+  const estimate=fullUsd!=null?'<span>≈ '+cash(fullUsd,"USD")+'</span>':"";
+  return '<small class="transfer-estimate"><span>Full transfer estimate</span><span>'+cash(full,"COP")+'</span>'+estimate+'</small>';
  };
- const coverageCue=r=>{
+ const coverageCue=(r,compact=false)=>{
   const saved=confirmedPlan(r);
   if(saved?.amount===0){
    const period=current.COP;
@@ -914,17 +914,18 @@ function entries(m,allReports){
    });
    const covered=projection.target===0&&!projection.incomplete;
    const label=covered?(projection.totals.localIncome||projection.totals.receipts?"Covered with expected funds":"Covered by available COP"):"Review funding plan";
-   return '<div class="remittance-optional"><span class="entry-status '+(covered?"is-covered":"is-review")+'">'+label+'</span></div>';
+   const badge='<span class="entry-status '+(covered?"is-covered":"is-review")+'"'+
+    (compact?' title="'+esc(label)+'"':'')+'>'+(compact&&covered&&!projection.totals.localIncome&&!projection.totals.receipts?"COP covered":label)+'</span>';
+   return compact?badge:'<div class="remittance-optional">'+badge+'</div>';
   }
   return '<div class="remittance-optional" data-cop-coverage hidden><span class="entry-status is-covered"></span></div>';
  };
- const planRemittance=r=>'<button type="button" class="tertiary" data-plan-remittance="'+esc(r.id)+'">Plan Remittance</button>';
+ const planRemittance=(r,label="Plan Remittance")=>'<button type="button" class="tertiary" data-plan-remittance="'+esc(r.id)+'">'+label+'</button>';
  const [copExpenses,missingCopExpenses]=copExpenseSubtotal(current.COP,closed);
  const expenseDefault=copExpenses>0&&!missingCopExpenses?
-  '<div class="remittance-plan-summary"><div><strong>Colombia expense subtotal</strong><p>'+cash(copExpenses,"COP")+
-  ' '+copEstimate(copExpenses,"USD estimate for remittance default")+'</p><p class="muted">Full month’s expenses before Colombian income, available cash or other transfers.</p></div>'+
-  button("Use expense subtotal","subtotal-transfer")+'</div>':"";
-
+  '<div class="remittance-expense-summary"><div><strong>Colombia expense subtotal</strong><p>'+cash(copExpenses,"COP")+
+  ' '+copEstimate(copExpenses,"USD estimate for Colombia expenses")+'</p></div>'+
+  button("Use expense subtotal","subtotal-transfer","tertiary")+'</div>':"";
 
  const renderTransferMovement=(r,event,cc)=>{
   const kind=event.fee?"Transfer fee":cc==="USD"?"USD sent":"COP received";
@@ -934,34 +935,37 @@ function entries(m,allReports){
   const point=forecasts[cc].movementBalances.get(event);
   return timelineRow([
    '<div class="transfer-item"><strong>'+esc(r.name)+'</strong><small>'+label+'</small></div>'+
-    (cc==="USD"&&!event.fee&&editable(r)&&canSkipRemittance(r)?coverageCue(r)+transferEstimate(r):""),
+    (cc==="USD"&&!event.fee&&editable(r)&&canSkipRemittance(r)?coverageCue(r):""),
    movement(event.fee?"expense":"remittance",label,true),schedule,
-   tone(cash(event.amount,cc),event.fee?"expense":"remittance"),
+   tone(cash(event.amount,cc),event.fee?"expense":"remittance")+(cc==="USD"&&!event.fee?transferEstimate(r):""),
    status(event.actual?event.amount:null,event.actual?date:"",date,event.amount),
    cashLeft(r.id,cc,event.actual,point),"—","—",
    !closed&&cc==="USD"&&!event.actual&&!event.fee?planRemittance(r):'<a href="#expenses-remittances">View remittances</a>'
   ],cc.toLowerCase(),[r.name,label,"remittance",cc],date===today,{date,id:r.id});
  };
  const excludedUsdTransfer=r=>timelineRow([
-  '<div class="transfer-item"><strong>'+esc(r.name)+'</strong><small>'+(confirmedPlan(r)?"$0 planned to send":"Outside forecast")+'</small></div>'+coverageCue(r)+transferEstimate(r),
+  '<div class="transfer-item"><strong>'+esc(r.name)+'</strong>'+
+   (confirmedPlan(r)?"":"<small>Outside forecast</small>")+'</div>'+coverageCue(r),
   movement("remittance","Remittance from USD to COP",true),
-  scheduleCell(r,r.due,false,"",true),tone(cash(confirmedPlan(r)?0:r.plan,"USD"),"remittance"),
+  scheduleCell(r,r.due,false,"",true),tone(cash(confirmedPlan(r)?0:r.plan,"USD"),"remittance")+transferEstimate(r),
   '<span class="entry-status is-pending">'+(confirmedPlan(r)?"Plan saved":"Scheduled")+'</span>',"—","—","—",
   closed?'<a href="#expenses-remittances">View remittances</a>':planRemittance(r)
  ],"usd",[r.name,"remittance","outside forecast"],r.due===today,{date:r.due,id:r.id});
  const excludedTransfer=r=>{
-  const clear=confirmedPlan(r)?null:clearAction(r,"USD");
+  const saved=confirmedPlan(r);
+  const clear=saved?null:clearAction(r,"USD");
   return timelineRow([
-   '<strong>'+inline(r,"name","name")+'</strong>'+coverageCue(r)+transferEstimate(r)+'<div class="remittance-optional"><small>'+(confirmedPlan(r)?"$0 planned to send":"Outside forecast")+'</small></div>',
+   '<strong>'+inline(r,"name","name")+'</strong>'+
+    (saved?"":coverageCue(r)+'<small>Outside forecast</small>'),
    movement("remittance","Remittance from USD to COP",true),
-   scheduleCell(r,r.due,false,r.arrival?"Arrival "+r.arrival:""),
-   tone(cash(confirmedPlan(r)?0:r.plan,"USD"),"remittance")+(confirmedPlan(r)||r.received===null?"":'<small>Expected '+cash(r.received,"COP")+'</small>')+
-    (!confirmedPlan(r)&&r.fee?'<small>Fee '+cash(r.fee,"USD")+'</small>':""),
-   '<div class="cleared-stack"><span class="entry-status is-pending">Scheduled</span>'+
+   scheduleCell(r,r.due,false,!saved&&r.arrival?"Arrival "+paydayLabel(r.arrival):""),
+   tone(cash(saved?0:r.plan,"USD"),"remittance")+(saved||r.received===null?"":'<small>Expected '+cash(r.received,"COP")+'</small>')+
+    (!saved&&r.fee?'<small>Fee '+cash(r.fee,"USD")+'</small>':"")+transferEstimate(r),
+   '<div class="cleared-stack">'+(saved?coverageCue(r,true):'<span class="entry-status is-pending">Scheduled</span>')+
     (clear?'<span class="timeline-desktop-clear">'+clear+'</span>':"")+'</div>',
    "—",noteCell(r),
    closed?"":(clear?'<div class="timeline-mobile-clear">'+clear+'</div>':"")+
-    '<div class="entry-row-actions">'+planRemittance(r)+editIcon(r)+'</div>'
+    '<div class="entry-row-actions">'+planRemittance(r,"Review plan")+editIcon(r)+'</div>'
   ],"remittances",[r.name,"remittance","outside forecast"],r.due===today);
  };
  const skippedTransfer=r=>timelineRow([
@@ -991,7 +995,9 @@ function entries(m,allReports){
  '<button class="tertiary" type="button" id="clear-entry-search" aria-label="Clear search" hidden>Clear</button></div>'+
  '<p id="entry-search-results" class="muted" role="status"></p></div>'+
  '<div class="timeline-controls"><nav class="entry-jump-links" aria-label="In this section"><span>In this section</span>'+currencyJump("USD","United States")+currencyJump("COP","Colombia")+
- '<a href="#expenses-remittances" aria-label="Remittances"><span aria-hidden="true">'+movement("remittance","",true)+'</span><span class="entry-jump-detail">Remittances</span></a></nav><label class="density-control">Density <select id="table-density">'+options(densities,tableDensity)+'</select></label></div>'+
+ '<a href="#expenses-remittances" aria-label="Remittances"><span aria-hidden="true">'+movement("remittance","",true)+'</span><span class="entry-jump-detail">Remittances</span></a></nav><div class="timeline-display-controls">'+
+ (today.startsWith(month)?'<span class="timeline-today"><strong>Today</strong> <time datetime="'+today+'">'+paydayLabel(today)+'</time></span>':"")+
+ '<label class="density-control">Density <select id="table-density">'+options(densities,tableDensity)+'</select></label></div></div>'+
  '</div></div>'+
  groups.map(([group,title,include])=>{
   const entries=[...visible.values()].filter(({row})=>include(row));
@@ -1012,7 +1018,7 @@ function entries(m,allReports){
   return '<div class="entry-group" data-entry-group="'+group+'"><h3 id="expenses-'+group+'" tabindex="-1">'+title+'</h3>'+
    (!closed&&group!=="remittances"&&forecasts[group.toUpperCase()].incomplete?'<p class="muted cop-expense-reference">Upcoming balances are estimates. Undated entries are excluded from the timeline. Missing amounts can leave later balances blank.</p>':"")+
   (group==="cop"&&rows&&!closed?'<p class="muted cop-expense-reference" id="cop-expense-reference"></p>':"")+
-   (group==="remittances"&&!m.closed?plannerMarkup(projection)+expenseDefault:"")+
+   (group==="remittances"&&!m.closed?plannerMarkup(projection,expenseDefault):"")+
    (rows||forecasts[cc]?table(headers(group),rows||'<tr><td colspan="9">No entries in this currency.</td></tr>',
     "entries-table",tableLabel,entrySubtotal(group,entries,current[cc],closed)):'<p class="muted">No entries in this group.</p>')+'</div>';
  }).join("")+monthExpenseTotals(allReports[month])+'</section></div>';

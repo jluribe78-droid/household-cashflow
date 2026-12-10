@@ -40,13 +40,6 @@
 .expenses-panel .entries-table .due-date-line > button.inline-cell {
   padding: .25rem var(--inline-edit-pad);
 }
-.expenses-panel .entries-table th:nth-child(3) {
-  padding-inline-start: calc(var(--space-4) + var(--inline-edit-pad));
-}
-.expenses-panel .entries-table th:nth-child(4) {
-  padding-inline-end: calc(var(--space-2) + var(--inline-edit-pad));
-}
-
 .overview-layout {
   display: grid;
   gap: var(--space-4);
@@ -142,7 +135,13 @@
 .payment-plan { display: grid; justify-items: start; gap: var(--space-1); }
 .payment-plan .funding-needed { margin: 0; }
 .payment-plan small { margin-block: 0; }
-.payment-plan button.tertiary { white-space: nowrap; text-align: start; padding-inline: var(--space-2); }
+.payment-plan button.tertiary {
+  --payment-action-inset: .375rem;
+  white-space: nowrap;
+  text-align: start;
+  padding-inline: var(--payment-action-inset);
+  margin-inline-start: calc(-1px - var(--payment-action-inset));
+}
 
 .schedule-cell {
   display: grid;
@@ -541,7 +540,7 @@
   }
   .expenses-panel .entries-table tbody .timeline-row[data-agenda-date]:not([data-agenda-expanded]) >
     :is([data-field="schedule"],[data-field="type"],[data-field="notes"],[data-field="coverage"]:not([data-coverage-attention])),
-  .timeline-row[data-agenda-date]:not([data-agenda-expanded]) :is([data-field="item"],[data-field="amount"]) > small,
+  .timeline-row[data-agenda-date]:not([data-agenda-expanded]) :is([data-field="item"],[data-field="amount"]) > small:not(.transfer-estimate),
   .timeline-row[data-agenda-date]:not([data-agenda-expanded]) :is([data-field="amount"],[data-field="status"]) > .mobile-field-label {
     display: none;
   }
@@ -610,4 +609,77 @@
 
 @media (max-width: 640px), (pointer: coarse) {
   .entries-layout :is(.income-entry,.expenses-panel .entries-table) .quick-clear { min-height: 44px; }
+}
+
+.timeline-display-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.timeline-today {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--accent-dark);
+  background: #e8effa;
+  border-radius: var(--control-radius);
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--type-small);
+}
+
+.remittance-planner {
+  margin-block: var(--space-2) var(--space-4);
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--control-radius);
+  background: var(--bg);
+}
+.remittance-expense-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin-block-start: var(--space-3);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--line);
+  font-size: var(--type-small);
+}
+.remittance-expense-summary p { margin: var(--space-1) 0 0; font-variant-numeric: tabular-nums; }
+.remittance-expense-summary button { min-block-size: 44px; }
+.transfer-estimate {
+  display: grid;
+  justify-items: end;
+  margin-block-start: var(--space-1);
+  line-height: 1.4;
+}
+.transfer-estimate span + span { white-space: nowrap; }
+[data-plan-remittance] { white-space: nowrap; }
+
+@media (width > 960px), (width > 640px) and (pointer: fine) {
+  .expenses-panel .entries-table { --cell-inset: var(--space-3); }
+  .expenses-panel .entries-table :is(thead th, .timeline-row > td, tfoot th, tfoot td) {
+    padding-inline: var(--cell-inset);
+    vertical-align: top;
+  }
+  .expenses-panel .entries-table :is(thead th, .timeline-row > td):is(:nth-child(2),:last-child) {
+    padding-inline: var(--space-1);
+    text-align: center;
+  }
+  .timeline-row { --edit-inset: calc(var(--inline-edit-pad) + 1px); }
+  .timeline-row :is(.transfer-item,.remittance-optional,.schedule-readonly,.schedule-stack > .payment-method) {
+    padding-inline: 0;
+  }
+  .timeline-row :is([data-field="item"],[data-field="schedule"],[data-field="notes"]) button.inline-cell {
+    margin-inline-start: calc(-1 * var(--edit-inset));
+    max-inline-size: calc(100% + var(--edit-inset));
+    text-align: start;
+  }
+  .timeline-row [data-field="amount"] button.inline-cell {
+    margin-inline-end: calc(-1 * var(--edit-inset));
+    max-inline-size: calc(100% + var(--edit-inset));
+  }
+  .expenses-panel .timeline-row button.inline-cell {
+    margin-block-start: calc(-1px - var(--space-1));
+    vertical-align: top;
+  }
+  .expenses-panel[data-density="compact"] .timeline-row button.inline-cell {
+    margin-block-start: calc(-1px - .1rem);
+  }
 }

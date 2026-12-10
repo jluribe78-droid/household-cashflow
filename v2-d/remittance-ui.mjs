@@ -20,7 +20,7 @@ function summaryTitle(target,incomplete,receipts){
   return receipts?"Covered with planned transfers":"No remittance needed";
 }
 
-export function plannerMarkup(projection) {
+export function plannerMarkup(projection, expenseSummary) {
   const missing = projection.target === null;
   const title = summaryTitle(projection.target,projection.incomplete,projection.totals.receipts);
   const note = missing ? "Enter available COP to calculate how much to send." : projection.firstNeed ?
@@ -29,7 +29,7 @@ export function plannerMarkup(projection) {
   const balance = missing ? "" : "COP opening balance · "+displayCop(projection.available)+". ";
   return '<div class="remittance-planner" id="remittance-planner"><div class="remittance-plan-summary">'+
     '<div aria-live="polite"><strong data-remittance-summary>'+title+'</strong><p class="muted" data-remittance-note>'+balance+note+'</p></div>'+
-    '<button type="button" data-open-planner>'+(missing?"Enter available COP":projection.target?"Plan a remittance":"Review plan")+'</button></div>'+
+    '<button type="button" data-open-planner>'+(missing?"Enter available COP":projection.target?"Plan a remittance":"Review plan")+'</button></div>'+expenseSummary+
     '<dialog class="planner-dialog" aria-labelledby="planner-dialog-title"><div data-planner-editor></div></dialog></div>';
 }
 
