@@ -33,7 +33,7 @@ export function plannerMarkup(projection, expenseSummary) {
     '<dialog class="planner-dialog" aria-labelledby="planner-dialog-title"><div data-planner-editor></div></dialog></div>';
 }
 
-export function mountPlanner(root, period, month, { makeDraft, today, savedPlan, rememberPlan, transferFor, estimateUsd }) {
+export function mountPlanner(root, period, month, { makeDraft, today, savedPlan, rememberPlan, transferFor, estimateUsd, expenseSubtotal }) {
   const container = root.querySelector("[data-planner-editor]");
   const dialog = root.querySelector(".planner-dialog");
   const launcher = root.querySelector("[data-open-planner]");
@@ -53,7 +53,7 @@ export function mountPlanner(root, period, month, { makeDraft, today, savedPlan,
     '<button type="button" class="tertiary" data-use-budget-balance hidden>Use budget balance</button></div>'+
     '<details class="planner-disclosure"><summary>Set a different COP target</summary><div class="fields">'+
     field("Custom COP to send", "target", 'type="number" min="0" step="1" inputmode="numeric" placeholder="Use projected need"')+
-    '</div></details>'+
+    '</div>'+(expenseSubtotal>0?'<button type="button" class="tertiary" data-use-expense-subtotal>Use expense subtotal</button>':"")+'</details>'+
     '<details class="planner-disclosure" data-funding-details><summary>How this is calculated</summary>'+
     '<dl class="planner-breakdown">'+
     '<div><dt>Bills still to pay</dt><dd data-planner-bills></dd></div>'+
@@ -100,6 +100,13 @@ export function mountPlanner(root, period, month, { makeDraft, today, savedPlan,
     selectedQuote = null;
     updatePlan();
     plan.elements.available.focus();
+  };
+  const expenseButton=container.querySelector("[data-use-expense-subtotal]");
+  if(expenseButton)expenseButton.onclick=()=>{
+    plan.elements.target.value=String(expenseSubtotal);
+    selectedQuote=null;
+    updatePlan();
+    plan.elements.target.focus();
   };
   function showQuotes(open) {
     comparison.hidden = !open;
