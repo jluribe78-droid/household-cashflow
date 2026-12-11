@@ -1,3 +1,4 @@
+import { cashShortfalls } from "./cash-explanation.mjs";
 import { enhanceDateFields } from "./date-picker.mjs";
 import { calendarWeeks, entryStatus } from "../v2-d/month-calendar.mjs";
 import { formatNoteSelection, noteLimit, renderEntryNote } from "../v2-d/entry-notes.mjs";
@@ -733,7 +734,33 @@ function incomeCalendar(summary,heading="h3"){
    '<li>'+paydayJump(e,'<time datetime="'+e.date+'">'+paydayLabel(e.date)+'</time><span>'+esc(e.name)+'</span>')+'</li>').join("")+'</ul>':
    '<p class="muted">No paydays scheduled this month.</p>')+'</div>';
 }
+const cashExplanations=new Map();
+const reviewLink=(currency,id,label)=>'<a href="#expenses-'+currency.toLowerCase()+'" data-overview-entry data-overview-row="'+esc(id)+'">'+esc(label)+'</a>';
+const movementLabel=movement=>(movement.fee?"Transfer fee · ":"")+movement.name;
+function cashExplanationMarkup(explanation){
+ const {currency,movement,point,index,points,before,opening,incomplete}=explanation;
+ const amount=value=>value===null?"Unknown":cash(value,currency);
+ const note="Uses the same dated movements as Cash left. Expected deposits count after expected outflows on the same day. Credit-funded purchases affect cash when a cash portion or card repayment is due.";
+ return '<p>'+fundingWarning((movement.actual?"Cash shortfall":"Projected shortfall")+' · '+cash(-point.value,currency))+'</p>'+
+  '<p>'+amount(before)+' before '+esc(movementLabel(movement))+' − '+cash(-movement.delta,currency)+' from cash = <strong>'+cash(point.value,currency)+'</strong>.</p>'+
+  '<p class="muted">'+note+'</p>'+
+  (incomplete?'<p>'+fundingWarning("Some entries have missing dates or amounts. This explanation covers the known dated ledger through this transaction.")+'</p>':"")+
+  table(["Movement","Cash change","Cash left"],
+   '<tr><th scope="row">Opening balance</th><td>—</td><td>'+amount(opening)+'</td></tr>'+
+   points.slice(0,index+1).map(([event,balance])=>'<tr'+(event===movement?' class="explanation-cause"':"")+'><th scope="row">'+
+    reviewLink(currency,event.rowId,movementLabel(event))+'<small>'+paydayLabel(event.date)+' · '+(event.actual?"Cleared":"Expected")+
+    (event.delta===0?" · No cash change":"")+'</small></th><td>'+amount(event.delta)+'</td><td>'+amount(balance.value)+'</td></tr>').join(""),
+   "review-calculation","Cash left calculation through "+movementLabel(movement));
+}
+document.addEventListener("toggle",event=>{
+ const details=event.target;
+ if(!details.matches?.("details[data-cash-explanation]")||!details.open)return;
+ const body=details.querySelector("[data-explanation-body]");
+ const explanation=cashExplanations.get(details.dataset.cashExplanation);
+ if(explanation&&!body.childElementCount)body.innerHTML=cashExplanationMarkup(explanation);
+},true);
 function overview(m,summary){
+ cashExplanations.clear();
  const available=(value,c)=>value===null?"Unknown":cash(value,c);
  const forecasts=Object.fromEntries(currencies.map(c=>[c,entryForecast(summary[c],c)]));
  const balanceDate=[localDay(),month+"-"+new Date(+month.slice(0,4),+month.slice(5),0).getDate()].sort()[0];
@@ -752,31 +779,23 @@ function overview(m,summary){
   .filter(event=>event.type==="expense"&&!event.fee&&event.mode==="plan"&&event.stays&&event.due)
   .map(event=>({...event,c})))
   .sort((a,b)=>a.due.localeCompare(b.due));
- const reviewLink=(currency,id,label)=>'<a href="#expenses-'+currency.toLowerCase()+'" data-overview-entry data-overview-row="'+esc(id)+'">'+esc(label)+'</a>';
  const nextBills=pendingBills.slice(0,4).map(event=>
   '<li><div>'+reviewLink(event.c,event.rowId,event.name)+'<small>'+
   (event.due<localDay()?"Past due · ":event.due===localDay()?"Due today · ":"Due · ")+paydayLabel(event.due)+'</small></div><span>'+available(event.plan,event.c)+'</span></li>').join("");
- const shortfalls=currencies.flatMap(currency=>{
-  const points=[...forecasts[currency].movementBalances];
-  const index=points.findIndex(([movement,point])=>!movement.actual&&movement.delta<0&&point.value!==null&&point.value<0);
-  return index<0?[]:[{currency,points,index}];
- }).sort((a,b)=>a.points[a.index][0].date.localeCompare(b.points[b.index][0].date));
- const shortfallRows=shortfalls.map(({currency,points,index},position)=>{
-  const [movement,point]=points[index];
-  const explain=shortfallDemo&&position===0;
-  const before=index?points[index-1][1].value:summary[currency].opening;
-  const explanation=explain?'<details class="cash-explanation"><summary>Explain cash left</summary>'+
-   '<p>'+fundingWarning('Projected shortfall · '+cash(-point.value,currency))+'</p><p>'+cash(before,currency)+' before '+esc(movement.name)+' − '+cash(-movement.delta,currency)+' from cash = <strong>'+cash(point.value,currency)+'</strong>.</p>'+
-   '<p class="muted">This sample follows the Cash left calculation in ledger order.</p>'+
-   table(["Movement","Cash change","Cash left"],
-    '<tr><th scope="row">Opening balance</th><td>—</td><td>'+cash(summary[currency].opening,currency)+'</td></tr>'+
-    points.slice(0,index+1).map(([event,balance])=>'<tr><th scope="row">'+reviewLink(currency,event.rowId,event.name)+
-     '<small>'+paydayLabel(event.date)+' · '+(event.actual?"Cleared":"Expected")+'</small></th><td>'+
-     available(event.delta,currency)+'</td><td>'+available(balance.value,currency)+'</td></tr>').join(""),
-    "review-calculation","Cash left calculation by entry")+'</details>':"";
+ const shortfalls=currencies.flatMap(currency=>cashShortfalls(summary[currency],currency,forecasts[currency]))
+  .sort((a,b)=>a.movement.date.localeCompare(b.movement.date)||a.currency.localeCompare(b.currency)||a.index-b.index);
+ const shortfallRows=shortfalls.map(explanation=>{
+  const {currency,movement,point,index}=explanation;
+  const key=currency+":"+index;
+  cashExplanations.set(key,explanation);
   return '<div class="review-shortfall"><p>'+fundingWarning('Short '+cash(-point.value,currency))+' <span class="muted">'+paydayLabel(movement.date)+'</span></p>'+
-   reviewLink(currency,movement.rowId,movement.name)+explanation+'</div>';
- }).join("");
+   reviewLink(currency,movement.rowId,movementLabel(movement))+
+   '<details class="cash-explanation" data-cash-explanation="'+key+'"><summary aria-label="'+esc('Explain cash left for '+movementLabel(movement)+' on '+paydayLabel(movement.date)+' · '+currency)+'">Explain cash left</summary><div data-explanation-body></div></details></div>';
+ });
+ const openingShortfalls=currencies.filter(currency=>summary[currency].opening!==null&&summary[currency].opening<0)
+  .map(currency=>'<div class="review-shortfall"><p>'+fundingWarning('Opening shortfall · '+cash(-summary[currency].opening,currency))+'</p><p class="muted">This month begins below zero before any dated activity. Review the starting balance or the previous month’s close.</p>'+reviewLink(currency,"","Review "+currency+" entries")+'</div>').join("");
+ const shortfallList=openingShortfalls+shortfallRows.slice(0,3).join("")+(shortfallRows.length>3?
+  '<details class="more-shortfalls"><summary>Show '+(shortfallRows.length-3)+' more shortfalls</summary><div>'+shortfallRows.slice(3).join("")+'</div></details>':"");
  const incompleteForecast=currencies.some(c=>summary[c].opening===null||forecasts[c].incomplete);
  const cop=copProjection(withoutTransferDrafts(summary.COP,m.rows),{
   start:month+"-01",end:month+"-"+new Date(+month.slice(0,4),+month.slice(5),0).getDate(),includeIncome:false,includeTransfers:false
@@ -794,8 +813,8 @@ function overview(m,summary){
   (m.closed?'<p class="muted">This month is closed.</p>':'<div class="review-grid">'+
   '<article class="review-card"><h3>Bills due</h3>'+(nextBills?'<ul class="overview-bills">'+nextBills+'</ul>':'<p class="muted">No dated unpaid bills this month.</p>')+
   (pendingBills.length>4?'<a href="#cash-flow-timeline" data-overview-entry>View all entries</a>':"")+'</article>'+
-  '<article class="review-card"><h3>Projected shortfalls</h3>'+(shortfallRows||'<p class="muted">'+(incompleteForecast?"Add missing balances, dates or amounts to check coverage.":"No shortfalls in this month’s projection.")+'</p>')+
-  (shortfallRows&&incompleteForecast?'<p class="muted">Some movements are missing a date or amount.</p>':"")+'</article>'+
+  '<article class="review-card"><h3>Cash shortfalls</h3>'+(shortfallList||'<p class="muted">'+(incompleteForecast?"Add missing balances, dates or amounts to check coverage.":"No shortfalls in this month’s projection.")+'</p>')+
+  (shortfallRows.length&&incompleteForecast?'<p class="muted">Some movements are missing a date or amount.</p>':"")+'</article>'+
   '<article class="review-card"><h3>COP coverage</h3><p>'+copStatus+'</p>'+
   '<p class="muted">Available coverage uses opening COP and posted activity. Projected coverage depends on expected funds or an unconfirmed opening balance.</p>'+
   '<button type="button" class="tertiary ledger-quiet" data-review-plan>Review plan</button></article></div>')+'</section>';

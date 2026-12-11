@@ -1265,3 +1265,23 @@ button.ledger-quiet:is(:hover, :focus-visible) { background: var(--soft); }
 .review-card .funding-needed > span,
 .cash-explanation .funding-needed > span { flex: none; }
 .review-shortfall > p:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); }
+
+/* Live cash explanations use the ledger trail, loaded only when opened. */
+.cash-explanation [data-explanation-body] > p { margin-block: var(--space-2); }
+.cash-explanation .scroll { max-inline-size: 100%; }
+.review-calculation .explanation-cause { background: #fff0d6; }
+.review-calculation thead th { text-align: start; }
+.review-calculation thead th:not(:first-child) { text-align: end; }
+.more-shortfalls { inline-size: 100%; }
+.more-shortfalls > summary {
+  cursor: pointer;
+  color: var(--accent-dark);
+  font-size: var(--type-small);
+  font-weight: 650;
+  padding: var(--space-2);
+  min-block-size: 44px;
+  border-radius: var(--control-radius);
+}
+.more-shortfalls > summary:is(:hover, :focus-visible) { background: var(--soft); }
+.more-shortfalls > div { display: grid; gap: var(--space-3); margin-block-start: var(--space-3); }
+.review-calculation .explanation-cause > :is(th, td) { background: #fff0d6; }
