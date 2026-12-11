@@ -28,7 +28,7 @@ Priority comes from the control variant (filled, outlined or quiet), not from wh
 | --- | --- | --- |
 | Creation shortcuts | Use the established plus where it helps recognize a repeated create action; keep the action text. | Add income and Add expense entry points. |
 | Navigation shortcuts | Use a consistent destination/date identifier with a visible label. | Country/transfer shortcuts and calendar shortcuts. |
-| Contextual row actions | Use distinct, recognizable glyphs; compact desktop actions may use icons with accessible names and hover/focus tooltips. Keep text on touch when meaning is ambiguous. | Wallet+pencil for Edit payment; card+arrow for Change card; card+plus and visible Use card text for shortfalls; note glyph for notes. |
+| Contextual row actions | Use distinct, recognizable glyphs; compact desktop actions may use icons with accessible names and hover/focus tooltips. Keep text on touch when meaning is ambiguous. | Adjustment sliders for Edit payment; card+arrow for Change card; card+plus and visible Use card text for shortfalls; note+plus for Add note and note+pencil for Edit note. |
 | Editing and removal | Reuse the same pencil/trash meanings, shapes and target behavior. Confirm removal separately. | Row edit/remove controls. |
 | Menus and disclosures | Use a chevron to communicate opening or selecting; an ellipsis groups scoped commands. A settings gear identifies configuration. | Sort, Density, month actions, budget/income settings. |
 | Confirmations | Use a clear verb/object label; an icon is optional only when it adds meaning. Do not add decoration merely because a button is primary. | Save balance, Import debts, Cancel. |
@@ -46,3 +46,11 @@ Use 18px glyphs for compact navigation and contextual actions, with 8px text gap
 ## Verification
 
 Use fictional data. Check desktop, tablet and 390px/320px layouts; matching shortcut styles and icon sizes; section and Today focus; Today dividers; multiple same-date income entries; payday deep links; highlight cleanup; reduced motion; Sort alignment; Density placement/persistence; popup bounds; and no horizontal page overflow. Verify filters, sorting, no-results recovery, Cash left and linked explanations remain correct.
+
+## Alignment and divider audit · v1.4.1
+
+Numeric column labels and their values share the same right text edge. A dedicated trailing help rail prevents the info button from shifting the heading text inward; sticky copies inherit identical padding. Numeric footer values follow the same edge. Status controls have enough desktop space for the badge and Clear when available.
+
+Coverage labels and glyphs use the first text line as their optical alignment reference. Wrapped card names keep the action beside that first line; narrow warning/action pairs may stack. Edit payment now uses adjustment sliders instead of a card-like wallet shape, keeping it distinct from Use card and Change card. Add note and Edit note use plus/pencil variants respectively. The income sidebar trigger shows only its existing icon, with a specific accessible name and hover/focus tooltip.
+
+The mobile timeline shortcut is explicitly hidden outside the mobile/coarse-pointer breakpoint; shared link styling must never override responsive visibility. Remove redundant rules beneath section headings, above each subsequent currency section and above the Jump to group. Use spacing for those boundaries; retain table framing, row rules, card edges and meaningful financial totals.

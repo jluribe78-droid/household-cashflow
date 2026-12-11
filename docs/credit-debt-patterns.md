@@ -15,7 +15,7 @@ Use the project's Magnetic research notes and UI foundations for control hierarc
 
 Column help always follows its label, including right-aligned numeric headings and sticky copies. Both help and action tooltips use an eight-pixel gap, centered placement above the trigger, viewport clamping, and a below-trigger fallback when needed. Differences near a viewport edge are intentional collision avoidance. Hover and keyboard focus disclose action names; mobile retains text labels. Tooltips never supply the only accessible name.
 
-Edit payment uses a wallet with a pencil; Change card uses a card with a change arrow; Use card uses a card with a plus and keeps its text label. These are contextual quiet actions. Clear stays explicit, while edit/remove remain compact row icons. Color is supplemented by labels and shapes.
+Edit payment uses adjustment sliders; Change card uses a card with a change arrow; Use card uses a card with a plus and keeps its text label. These are contextual quiet actions. Clear stays explicit, while edit/remove remain compact row icons. Color is supplemented by labels and shapes.
 
 Debt totals remain separate by native currency. Converted reference amounts from spreadsheets are not imported a second time. Minimums use their explicitly stated payment currency, even when the debt's balance currency differs. Regular APR and promotional terms are separate: a note about a promotion is not enough to fabricate an exact expiry date or payoff schedule.
 
