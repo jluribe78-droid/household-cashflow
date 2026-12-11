@@ -1,5 +1,11 @@
 # Releases
 
+## v1.4.1 · December 11, 2026
+
+Numeric table headings, body values and footer totals now share a text edge with trailing help in a dedicated rail, including sticky headers. Coverage actions align with the first text line, including wrapped card names. Edit payment uses adjustment sliders; Add/Edit note use distinct plus/pencil variants.
+
+The income sidebar toggle is icon-only with accessible labeling and tooltips. Jump to cash flow is mobile-only again. Redundant timeline section dividers are replaced by spacing; ledger row/table boundaries remain. Financial calculations and saved data are unchanged.
+
 ## v1.4.0 · December 11, 2026
 
 Section jumps, Today and clickable paydays share a quiet navigation treatment, consistent icon spacing, focus behavior and brief arrival highlights. Payday links open the relevant income groups, highlight same-date entries and support direct anchors. Reduced Motion uses immediate scrolling and a static arrival cue.
