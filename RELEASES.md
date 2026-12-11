@@ -1,5 +1,11 @@
 # Releases
 
+## v1.4.0 · December 11, 2026
+
+Section jumps, Today and clickable paydays share a quiet navigation treatment, consistent icon spacing, focus behavior and brief arrival highlights. Payday links open the relevant income groups, highlight same-date entries and support direct anchors. Reduced Motion uses immediate scrolling and a static arrival cue.
+
+Search, Filters and Sort form one toolbar group; Density occupies a distinct display group. Sort and Density use matching trigger heights, centered contents and consistent label/value typography. Icon criteria are documented by purpose and action family rather than button priority. Financial calculations, debt accounts and backup compatibility are unchanged.
+
 ## v1.3.1 · December 11, 2026
 
 Corrects an older numeric-header style override so every help icon follows its heading, including sticky table headers. Credit tracker and financial calculations are unchanged.
