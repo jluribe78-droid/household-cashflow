@@ -1,3 +1,6 @@
+import { restoreBudget as restore } from "./debt-model.mjs";
+import { createDebtTracker } from "./debt-ui.mjs";
+import { positionTooltip } from "./tooltip-placement.mjs";
 import { emptyFilters, filterCount, sortOptions, tableView } from "./table-view.mjs";
 import { contextualIcon, dismissActionTooltip, mountActionTooltips } from "./action-controls.mjs";
 import { cashShortfalls } from "./cash-explanation.mjs";
@@ -12,7 +15,7 @@ import { copProjection, copCoverageWithoutNewFunds } from "../v2-d/remittance-pl
 import { plannerMarkup, mountPlanner } from "../v2-d/remittance-ui.mjs?preview=planner-entry-point";
 import { getReferenceRate, trmDay, trmSource } from "../v2-d/reference-rate.mjs";
 import {validatePostingChange, reviewMonth, monthCsv} from "../v2-d/ledger.mjs?preview=remittance-forecast-choice";
-import {blank,row,id,restore,report,canSkipRemittance,draftMonth,nextMonth,netEstimate,applyScenario,schedules,currencies,generated,occurrences,incomeGroups,incomeSource,incomeSources,incomePerson,markerCadence,seedSpouseForecast,backupPaycheckEstimate,refreshSchoolEstimates,usesSchoolCalendar} from "../v2-d/model.mjs?preview=monthly-funding-decision";
+import {blank,row,id,report,canSkipRemittance,draftMonth,nextMonth,netEstimate,applyScenario,schedules,currencies,generated,occurrences,incomeGroups,incomeSource,incomeSources,incomePerson,markerCadence,seedSpouseForecast,backupPaycheckEstimate,refreshSchoolEstimates,usesSchoolCalendar} from "../v2-d/model.mjs?preview=monthly-funding-decision";
 import syncConfig from "../v2-d/sync-config.mjs";
 const $=id=>document.getElementById(id);
 const shortfallDemo=new URLSearchParams(location.search).get("demo")==="shortfall";
@@ -431,6 +434,7 @@ const headingPairsObserver=new ResizeObserver(entries=>{
   pair.toggleAttribute("data-heading-inline",heading.height>0&&label.height>0&&label.top<heading.bottom&&label.bottom>heading.top);
  }
 });
+const debtTracker=createDebtTracker({budget:()=>state,form,notify,today:localDay,dismissTooltip:dismissActionTooltip,activity:name=>{entryQuery=name;tableFilters=emptyFilters();tableSort="date-asc";tab="Entries";render();$("entry-search")?.focus();}});
 function render(){
  dismissActionTooltip();
  cancelIncomeExit();
@@ -462,12 +466,13 @@ function render(){
    '</span> '+c+'</dt><dd class="opening-amount'+(amount===null?' muted':'')+'">'+
    (amount===null?"Unknown":cash(amount,c).replace(" "+c,""))+'</dd></div>';
  }).join("");
- const tabs=["Overview","Entries","Category budgets","Income scenarios"].map(t=>'<button data-tab="'+t+'" '+(tab===t?'aria-current="page"':"")+'>'+t+'</button>').join("");
+ const tabs=["Overview","Entries","Credit & debt","Category budgets","Income scenarios"].map(t=>'<button data-tab="'+t+'" '+(tab===t?'aria-current="page"':"")+'>'+t+'</button>').join("");
  $("opening-balances").innerHTML='<div class="opening-summary" role="group" aria-labelledby="opening-title"><div class="opening-heading heading-meta"><span class="opening-label"><span class="month-state" id="opening-title">Opening balances</span>'+entryHelp("Opening balances",monthHelp)+'</span>'+
  (openingStatus||m.closed?'<span class="opening-state-labels heading-meta-label">'+(openingStatus?'<span class="opening-status">'+openingStatus+'</span>':"")+
   (m.closed?'<span class="month-state">Month closed</span>':"")+'</span>':"")+'</div><dl class="opening-values">'+openingAmounts+'</dl><div class="opening-reference"><a href="'+trmSource+'" target="_blank" rel="noopener noreferrer">Reference rate (TRM)</a><span id="opening-reference-value"></span></div></div>';
  $("view").innerHTML= (m.closed&&typeof m.closingNote==="string"?'<p class="muted">Closing note: '+esc(m.closingNote)+'</p>':"")+'<nav class="tabs tab-strip" aria-label="Budget views">'+tabs+'</nav>'+
- ({Overview:()=>overview(m,summary),Entries:()=>entries(m,allReports),"Category budgets":()=>categories(m,allReports),"Income scenarios":()=>scenarios(m,summary)})[tab]();
+ ({Overview:()=>overview(m,summary),Entries:()=>entries(m,allReports),"Credit & debt":()=>debtTracker.markup(),"Category budgets":()=>categories(m,allReports),"Income scenarios":()=>scenarios(m,summary)})[tab]();
+ if(tab==="Credit & debt")debtTracker.mount();
  refreshReferenceRate();
  refreshPostingTrm();
  const planner=$("remittance-planner");
@@ -889,6 +894,7 @@ const entryColumns=[
  ["Actions","Edit the entry or open the confirmation to remove it."]
 ];
 const timelineColumns=group=>entryColumns.filter(([label])=>group!=="remittances"||label!=="Coverage");
+const filterIcon='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8Z"/></svg>';
 function mountEntrySearch(toolbar){
  const input=$("entry-search"), clear=$("clear-entry-search"), feedback=$("entry-search-results"), filtersButton=$("entry-filters"), sortControl=$("entry-sort");
  const panel=toolbar.parentElement;
@@ -908,7 +914,7 @@ function mountEntrySearch(toolbar){
   const values=Object.entries(tableFilters).flatMap(([field,value])=>Array.isArray(value)?value.map(label=>[field,label,label]):value&&value!=="all"?[[field,String(value),field==="scope"?({usd:"USD",cop:"COP",remittances:"Remittances"}[value]):field==="from"?"From "+value:field==="through"?"Through "+value:"No date"]]:[]);
   $("active-entry-filters").innerHTML=values.map(([field,value,label])=>'<button class="filter-chip" type="button" data-remove-entry-filter="'+field+':'+encodeURIComponent(value)+'" aria-label="Remove filter: '+esc(label)+'">'+esc(label)+'<span aria-hidden="true">×</span></button>').join("")+
    (values.length?'<button type="button" class="tertiary ledger-quiet" data-clear-filters>Clear filters</button>':"");
-  filtersButton.textContent="Filters"+(values.length?" ("+values.length+")":"");
+  filtersButton.innerHTML=filterIcon+"Filters"+(values.length?" ("+values.length+")":"");
  };
  const apply=()=>{
   entryQuery=input.value;
@@ -1152,7 +1158,7 @@ function entries(m,allReports){
   const warning=posted?"":shortfall(r,cc);
   const actionLabel=r.cardPlan?"Change card":!posted&&value<0&&outgoing?.amount>0?"Use card":"Edit payment";
   const edit=editable(r)&&canCorrectCoverage(r)?
-   (actionLabel==="Use card"?button(actionLabel,"cover-card:"+r.id,"tertiary ledger-quiet"):contextualIcon("cover-card:"+r.id,actionLabel,r.name,r.cardPlan?"card":"payment")):"";
+   contextualIcon("cover-card:"+r.id,actionLabel,r.name,actionLabel==="Use card"?"use-card":r.cardPlan?"card":"payment"):"";
   if(r.cardPlan){
    const card=r.cardPlan;
    const charge=Math.min(card.charge,outgoing?.amount??card.charge);
@@ -1417,7 +1423,7 @@ function entries(m,allReports){
  '<input type="search" id="entry-search" aria-label="Search this month’s entries" placeholder="Search transactions, notes or amounts" value="'+esc(entryQuery)+'">'+
  '<button class="tertiary" type="button" id="clear-entry-search" aria-label="Clear search" hidden>Clear</button></div>'+
  '<p id="entry-search-results" class="muted" role="status"></p></div>'+
- '<button type="button" class="secondary" id="entry-filters" aria-haspopup="dialog">Filters</button><label class="entry-sort-control">Sort <select id="entry-sort">'+Object.entries(sortOptions).map(([value,label])=>'<option value="'+value+'"'+(value===tableSort?' selected':'')+'>'+label+'</option>').join('')+'</select></label><label class="density-control">Density <select id="table-density">'+options(densities,tableDensity)+'</select></label></div>'+
+ '<button type="button" class="secondary" id="entry-filters" aria-haspopup="dialog">'+filterIcon+'Filters</button><label class="entry-sort-control"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4v16m-4-4 4 4 4-4m4-12v16m-4-12 4-4 4 4"/></svg><span>Sort</span> <select id="entry-sort">'+Object.entries(sortOptions).map(([value,label])=>'<option value="'+value+'"'+(value===tableSort?' selected':'')+'>'+label+'</option>').join('')+'</select></label><label class="density-control">Density <select id="table-density">'+options(densities,tableDensity)+'</select></label></div>'+
  '<div id="active-entry-filters" class="active-entry-filters" aria-label="Active filters"></div><p id="entry-sort-hint" class="muted" hidden>Cash left follows date order. <button type="button" class="tertiary ledger-quiet" data-reset-sort>Restore date order</button></p><div class="timeline-controls"><nav class="entry-jump-links" aria-label="Jump to timeline section"><span>Jump to</span>'+currencyJump("USD","United States")+currencyJump("COP","Colombia")+
  '<a href="#expenses-remittances" aria-label="Jump to remittances"><span aria-hidden="true">'+movement("remittance","",true)+'</span><span class="entry-jump-detail">Remittances</span></a></nav>'+
  '<div class="movement-legend" role="group" aria-label="Entry type legend">'+movement("income","Income",false)+movement("expense","Expense",false)+movement("remittance","Remittance",false)+'</div></div></div></div>'+
@@ -2342,9 +2348,7 @@ function positionEntryHelp(){
  const region=helpAnchor.closest(".scroll")?.getBoundingClientRect();
  if(anchor.bottom<=0||anchor.top>=innerHeight||
     (region&&(anchor.right<=region.left||anchor.left>=region.right))){closeEntryHelp();return;}
- const width=entryHint.offsetWidth, height=entryHint.offsetHeight;
- entryHint.style.left=Math.max(8,Math.min(innerWidth-width-8,anchor.left+(anchor.width-width)/2))+"px";
- entryHint.style.top=Math.max(8,anchor.top>=height+12?anchor.top-height-5:anchor.bottom+5)+"px";
+ positionTooltip(entryHint,helpAnchor);
 }
 function showEntryHelp(button,pinned=false){
  clearTimeout(helpTimer);

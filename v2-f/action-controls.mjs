@@ -1,7 +1,8 @@
+import { positionTooltip } from "./tooltip-placement.mjs";
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;", "'":"&#39;",'"':"&quot;"}[c]));
-const paths={payment:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-14 5h4"/>',card:'<rect x="3" y="4" width="18" height="15" rx="2"/><path d="M3 9h18m-9 5h6m-2-2 2 2-2 2"/>',note:'<path d="M14 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-9M8 8h4m-4 4h3m-3 4h6m2-13v6m-3-3h6"/>'};
+const paths={'use-card':'<rect x="2" y="4" width="18" height="14" rx="2"/><path d="M2 9h18m-4 7h6m-3-3v6M6 14h3"/>',payment:'<path d="M20 9V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M3 8h15m-2 6 3-3 2 2-6 6-3 1 1-3Z"/>',card:'<rect x="3" y="4" width="18" height="15" rx="2"/><path d="M3 9h18m-9 5h6m-2-2 2 2-2 2"/>',note:'<path d="M14 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-9M8 8h4m-4 4h3m-3 4h6m2-13v6m-3-3h6"/>'};
 export function contextualIcon(action,label,name,kind){
- return '<button type="button" class="tertiary ledger-quiet contextual-icon" data-action="'+esc(action)+'" data-action-tip="'+esc(label)+'" aria-label="'+esc(label+' for '+name)+'"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths[kind]+'</svg><span class="contextual-icon-label">'+esc(label)+'</span></button>';
+ return '<button type="button" class="tertiary ledger-quiet contextual-icon'+(kind==='use-card'?' contextual-icon-emphasis':'')+'" data-action="'+esc(action)+'" data-action-tip="'+esc(label)+'" aria-label="'+esc(label+' for '+name)+'"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths[kind]+'</svg><span class="contextual-icon-label">'+esc(label)+'</span></button>';
 }
 let dismiss=()=>{};
 export const dismissActionTooltip=()=>dismiss();
@@ -10,7 +11,7 @@ export function mountActionTooltips(){
  let anchor,timer,blocked;
  const hide=()=>{clearTimeout(timer);anchor?.removeAttribute('aria-describedby');anchor=null;if(tooltip.matches(':popover-open'))tooltip.hidePopover();};
  dismiss=hide;
- const show=button=>{if(!button.isConnected||blocked===button)return;hide();anchor=button;tooltip.textContent=button.dataset.actionTip;button.setAttribute('aria-describedby',tooltip.id);tooltip.showPopover();const box=button.getBoundingClientRect();tooltip.style.left=Math.max(8,Math.min(innerWidth-tooltip.offsetWidth-8,box.left+(box.width-tooltip.offsetWidth)/2))+'px';tooltip.style.top=Math.max(8,box.top>tooltip.offsetHeight+12?box.top-tooltip.offsetHeight-6:Math.min(innerHeight-tooltip.offsetHeight-8,box.bottom+6))+'px';};
+ const show=button=>{if(!button.isConnected||blocked===button)return;hide();anchor=button;tooltip.textContent=button.dataset.actionTip;button.setAttribute('aria-describedby',tooltip.id);tooltip.showPopover();positionTooltip(tooltip,button);};
  document.addEventListener('pointerover',event=>{const button=event.target.closest('[data-action-tip]');if(event.pointerType==='touch'||!button||button.contains(event.relatedTarget))return;clearTimeout(timer);timer=setTimeout(()=>show(button),250);});
  document.addEventListener('pointerout',event=>{const button=event.target.closest('[data-action-tip]');if(button&&!button.contains(event.relatedTarget)){if(blocked===button)blocked=null;clearTimeout(timer);timer=setTimeout(()=>{if(document.activeElement!==anchor)hide();},150);}});
  tooltip.addEventListener('pointerenter',()=>clearTimeout(timer));tooltip.addEventListener('pointerleave',()=>{if(document.activeElement!==anchor)hide();});
