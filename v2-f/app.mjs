@@ -1,3 +1,4 @@
+import { navigationIcon, arriveAt } from "./navigation.mjs";
 import { restoreBudget as restore } from "./debt-model.mjs";
 import { createDebtTracker } from "./debt-ui.mjs";
 import { positionTooltip } from "./tooltip-placement.mjs";
@@ -47,7 +48,7 @@ const movement=(kind,label,iconOnly=false,detail="")=>{
 };
 const countryFlag=cc=>'<span class="country-flag" aria-hidden="true">'+(cc==="USD"?"🇺🇸":"🇨🇴")+'</span>';
 const countryHeading=cc=>countryFlag(cc)+" "+(cc==="USD"?"United States · USD":"Colombia · COP");
-const currencyJump=(cc,country)=>'<a href="#expenses-'+cc.toLowerCase()+'" aria-label="Jump to '+country+' · '+cc+'">'+
+const currencyJump=(cc,country)=>'<a class="nav-shortcut" href="#expenses-'+cc.toLowerCase()+'" aria-label="Jump to '+country+' · '+cc+'">'+
  countryFlag(cc)+'<span><span class="entry-jump-detail">'+country+' · </span>'+cc+'</span></a>';
 const expenseCadence=r=>r.cadenceChoice==="One time"?null:markerCadence(r.marker)??(r.source?"Monthly":null);
 const repeatLabel=(r,value)=>value==="One time"&&r.kind==="expense"?"One-time expense":value;
@@ -68,7 +69,7 @@ const firstScheduledDate=(rule,start)=>{
 };
 const byPayday=(a,b)=>a.due.localeCompare(b.due);
 const localDay=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");};
-const entryAnchor=()=>["#cash-flow-timeline","#expenses-usd","#expenses-cop","#expenses-remittances","#today-usd","#today-cop"].includes(location.hash)?location.hash.slice(1):"";
+const entryAnchor=()=>location.hash.startsWith("#income-entry-")?location.hash.slice(1):["#cash-flow-timeline","#expenses-usd","#expenses-cop","#expenses-remittances","#today-usd","#today-cop"].includes(location.hash)?location.hash.slice(1):"";
 let referenceRate=null, referenceRequest=null, referenceChecked=0, referenceDay="";
 const postingTrmRequests=new Map();
 const postingTrmRates=new Map();
@@ -623,7 +624,7 @@ function mountStickyTableHeaders(){
  refreshStickyHeaders();
 }
 const wideIncomeLayout=matchMedia("(min-width: 1440px)");
-let incomeExpanded=false;
+let incomeExpanded=location.hash.startsWith("#income-entry-");
 const hoverIncome=matchMedia("(min-width: 641px) and (hover: hover) and (pointer: fine)");
 function positionIncomePanel(){
  const panel=$("household-income-panel");
@@ -731,7 +732,7 @@ const incomeEntryAnchor=id=>"income-entry-"+encodeURIComponent(id);
 function paydayJump(entry,content,count=1){
  const label=count===1?"Jump to "+entry.name+" · "+paydayLabel(entry.date):
   "Jump to "+count+" income entries on "+paydayLabel(entry.date);
- return '<a class="payday-jump" data-payday-date="'+entry.date+'" href="#'+
+ return '<a class="nav-shortcut payday-jump" data-payday-date="'+entry.date+'" href="#'+
   esc(incomeEntryAnchor(entry.id))+'" aria-label="'+esc(label)+'">'+content+'</a>';
 }
 function incomeCalendar(summary,heading="h3"){
@@ -755,7 +756,7 @@ function incomeCalendar(summary,heading="h3"){
    '<th scope="col" aria-label="'+d+'">'+d.slice(0,3)+'</th>').join("")+
   '</tr></thead><tbody>'+dateCells+'</tbody></table>'+
   (paydays.length?'<ul class="calendar-paydays" aria-label="Scheduled and received income">'+paydays.map(e=>
-   '<li>'+paydayJump(e,'<time datetime="'+e.date+'">'+paydayLabel(e.date)+'</time><span>'+esc(e.name)+'</span>')+'</li>').join("")+'</ul>':
+   '<li>'+paydayJump(e,navigationIcon('calendar')+'<time datetime="'+e.date+'">'+paydayLabel(e.date)+'</time><span>'+esc(e.name)+'</span>')+'</li>').join("")+'</ul>':
    '<p class="muted">No paydays scheduled this month.</p>')+'</div>';
 }
 const cashExplanations=new Map();
@@ -1416,16 +1417,16 @@ function entries(m,allReports){
    (!closed&&!payment.actual?button("Record payment","record-card:"+source.row.id,"tertiary ledger-quiet"):"")+'</div></div>',"—",""
   ],cc.toLowerCase(),[source.row.cardPlan.name,"card payment",source.row.name,cc],payment.date===today,{date:payment.date,id,coverageNeedsAttention:!closed&&!payment.actual},viewFor(source.row,cc,payment));
  };
- return '<a href="#cash-flow-timeline" class="mobile-timeline-jump">Jump to cash flow</a><div class="entries-layout"><section class="expenses-panel" id="cash-flow-timeline" aria-labelledby="cash-flow-heading" tabindex="-1" data-density="'+tableDensity.toLowerCase()+'"><div class="expenses-toolbar" id="expenses-toolbar"><div class="expenses-toolbar-box"><div class="split-head"><h2 id="cash-flow-heading">Cash flow timeline</h2><div class="actions" role="group" aria-label="Cash flow actions">'+
+ return '<a href="#cash-flow-timeline" class="mobile-timeline-jump nav-shortcut">'+navigationIcon('timeline')+'Jump to cash flow</a><div class="entries-layout"><section class="expenses-panel" id="cash-flow-timeline" aria-labelledby="cash-flow-heading" tabindex="-1" data-density="'+tableDensity.toLowerCase()+'"><div class="expenses-toolbar" id="expenses-toolbar"><div class="expenses-toolbar-box"><div class="split-head"><h2 id="cash-flow-heading">Cash flow timeline</h2><div class="actions" role="group" aria-label="Cash flow actions">'+
  (m.closed?"":button(plus+"Add expense","add:expense","primary")+'<button type="button" class="secondary" data-plan-remittance>Plan remittance</button>')+'</div>'+incomeToggle+'</div>'+
- '<div class="timeline-filter-row" role="group" aria-label="Timeline search and display options"><div class="entry-search" role="search" aria-label="Search this month’s entries"><div class="entry-search-field">'+
+ '<div class="timeline-filter-row" role="group" aria-label="Timeline search and display options"><div class="timeline-query-controls" role="group" aria-label="Find and order transactions"><div class="entry-search" role="search" aria-label="Search this month’s entries"><div class="entry-search-field">'+
  '<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5"/><path d="m12 12 4 4" stroke-linecap="round"/></svg>'+
  '<input type="search" id="entry-search" aria-label="Search this month’s entries" placeholder="Search transactions, notes or amounts" value="'+esc(entryQuery)+'">'+
  '<button class="tertiary" type="button" id="clear-entry-search" aria-label="Clear search" hidden>Clear</button></div>'+
  '<p id="entry-search-results" class="muted" role="status"></p></div>'+
- '<button type="button" class="secondary" id="entry-filters" aria-haspopup="dialog">'+filterIcon+'Filters</button><label class="entry-sort-control"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4v16m-4-4 4 4 4-4m4-12v16m-4-12 4-4 4 4"/></svg><span>Sort</span> <select id="entry-sort">'+Object.entries(sortOptions).map(([value,label])=>'<option value="'+value+'"'+(value===tableSort?' selected':'')+'>'+label+'</option>').join('')+'</select></label><label class="density-control">Density <select id="table-density">'+options(densities,tableDensity)+'</select></label></div>'+
+ '<button type="button" class="secondary" id="entry-filters" aria-haspopup="dialog">'+filterIcon+'Filters</button><label class="entry-sort-control"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4v16m-4-4 4 4 4-4m4-12v16m-4-12 4-4 4 4"/></svg><span>Sort</span> <select id="entry-sort">'+Object.entries(sortOptions).map(([value,label])=>'<option value="'+value+'"'+(value===tableSort?' selected':'')+'>'+label+'</option>').join('')+'</select></label></div><div class="timeline-display-controls" role="group" aria-label="Table display"><label class="density-control">Density <select id="table-density">'+options(densities,tableDensity)+'</select></label></div></div>'+
  '<div id="active-entry-filters" class="active-entry-filters" aria-label="Active filters"></div><p id="entry-sort-hint" class="muted" hidden>Cash left follows date order. <button type="button" class="tertiary ledger-quiet" data-reset-sort>Restore date order</button></p><div class="timeline-controls"><nav class="entry-jump-links" aria-label="Jump to timeline section"><span>Jump to</span>'+currencyJump("USD","United States")+currencyJump("COP","Colombia")+
- '<a href="#expenses-remittances" aria-label="Jump to remittances"><span aria-hidden="true">'+movement("remittance","",true)+'</span><span class="entry-jump-detail">Remittances</span></a></nav>'+
+ '<a class="nav-shortcut" href="#expenses-remittances" aria-label="Jump to remittances">'+navigationIcon('transfer')+'<span class="entry-jump-detail">Remittances</span></a></nav>'+
  '<div class="movement-legend" role="group" aria-label="Entry type legend">'+movement("income","Income",false)+movement("expense","Expense",false)+movement("remittance","Remittance",false)+'</div></div></div></div>'+
  groups.map(([group,title,include])=>{
   const entries=[...visible.values()].filter(({row})=>include(row));
@@ -1456,8 +1457,8 @@ function entries(m,allReports){
    .map(r=>r.skipped?skippedTransfer(r):excludedTransfer(r)).join(""):"");
   const tableLabel={usd:"United States cash flow timeline",cop:"Colombia cash flow timeline",remittances:"Remittances table"}[group];
   const heading='<h3 id="expenses-'+group+'" tabindex="-1">'+title+'</h3>';
-  const todayLink=todayInTimeline?'<a class="timeline-today heading-meta-label" data-jump-today href="#today-'+group+
-   '" aria-label="Jump to today in '+cc+'"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 11h16"/><circle cx="12" cy="15.5" r="1" fill="currentColor" stroke="none"/></svg><span>Today <time datetime="'+today+'">'+paydayLabel(today)+'</time></span></a>':"";
+  const todayLink=todayInTimeline?'<a class="nav-shortcut timeline-today heading-meta-label" data-jump-today href="#today-'+group+
+   '" aria-label="Jump to today in '+cc+'">'+navigationIcon('calendar')+'<span>Today <time datetime="'+today+'">'+paydayLabel(today)+'</time></span></a>':"";
   return '<div class="entry-group" data-entry-group="'+group+'"><div class="entry-group-heading heading-meta">'+heading+todayLink+'</div>'+
    (!closed&&group!=="remittances"&&forecasts[group.toUpperCase()].incomplete?'<p class="muted cop-expense-reference">Upcoming balances are estimates. Undated entries are excluded from the timeline. Missing amounts can leave later balances blank.</p>':"")+
   (group==="cop"&&rows&&!closed?'<p class="muted cop-expense-reference" id="cop-expense-reference"></p>':"")+
@@ -2200,8 +2201,7 @@ document.addEventListener("click",e=>{
   const entry=overviewLink.dataset.overviewRow&&Array.from(section?.querySelectorAll("[data-entry-row]")??[])
    .find(row=>row.dataset.entryRow===overviewLink.dataset.overviewRow&&!row.hidden);
   const target=entry||$(overviewLink.hash.slice(1))||$("cash-flow-timeline");
-  target?.focus({preventScroll:true});
-  target?.scrollIntoView(entry?{block:"center",inline:"nearest"}:undefined);
+  arriveAt(target,{block:entry?"center":"start"});
   if(clearedView)notify("Transaction revealed","Search, filters and sorting were reset to show the source entry.","success");
   if(overviewLink.hasAttribute("data-review-plan"))document.querySelector("[data-open-planner]")?.click();
   return;
@@ -2219,11 +2219,11 @@ document.addEventListener("click",e=>{
   const target=$(payday.hash.slice(1))??matches.find(row=>row.dataset.incomeDate===payday.dataset.paydayDate);
   for(const row of matches){
    const sameDay=row.dataset.incomeDate===payday.dataset.paydayDate;
-   row.toggleAttribute("data-payday-match",sameDay);
+   row.removeAttribute("data-payday-match");
    if(sameDay||row===target)row.closest(".income-group").open=true;
   }
-  (target??$("household-income-close"))?.focus({preventScroll:true});
-  (target??$("household-income-panel"))?.scrollIntoView({block:"center",inline:"nearest"});
+  arriveAt(target??$("household-income-panel"),{block:"center",companions:matches.filter(row=>row.dataset.incomeDate===payday.dataset.paydayDate)});
+  history.replaceState(null,"",location.pathname+location.search+payday.hash);
   return;
  }
  const todayJump=e.target.closest("[data-jump-today]");
@@ -2235,13 +2235,13 @@ document.addEventListener("click",e=>{
   const target=$(todayJump.hash.slice(1));
   if(target){
    e.preventDefault();
-   target.focus({preventScroll:true});
-   target.scrollIntoView({block:"start",inline:"nearest"});
+   arriveAt(target);
+   history.replaceState(null,"",location.pathname+location.search+todayJump.hash);
   }
   return;
  }
  const jump=e.target.closest(".entry-jump-links a, .mobile-timeline-jump, .timeline-row a[href=\"#expenses-remittances\"]");
- if(jump){
+ if(jump&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&!e.defaultPrevented){
   const destination=jump.hash.slice(1).replace("expenses-","");
   const reveal=!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&tableFilters.scope!=="all"&&tableFilters.scope!==destination;
   if(reveal&&["usd","cop","remittances"].includes(destination)){
@@ -2249,8 +2249,7 @@ document.addEventListener("click",e=>{
    notify("Section revealed","The section filter changed. Other filters remain active.","success");
   }
   const heading=$(jump.hash.slice(1));
-  if(reveal)heading?.scrollIntoView({block:"start"});
-  if(heading&&e.detail===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey)heading.focus({preventScroll:true});
+  if(heading){e.preventDefault();arriveAt(heading);history.replaceState(null,"",location.pathname+location.search+jump.hash);}
   return;
  }
  const b=e.target.closest("button");if(!b)return;
@@ -2415,4 +2414,8 @@ function refreshVisibleView(){
 }
 setInterval(refreshVisibleView,60*1000);
 document.addEventListener("visibilitychange",refreshVisibleView);
-if(entryAnchor())requestAnimationFrame(()=>$(entryAnchor())?.scrollIntoView());
+if(entryAnchor())requestAnimationFrame(()=>{
+ const target=$(entryAnchor());
+ if(target?.matches('.income-entry')){target.closest('.income-group').open=true;positionIncomePanel();}
+ arriveAt(target,{block:target?.matches('.income-entry')?'center':'start'});
+});

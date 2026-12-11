@@ -1487,3 +1487,63 @@ button.filter-chip {
  .debt-metric { font-size: 1.125rem; overflow-wrap: anywhere; }
 }
 @media (prefers-reduced-motion: no-preference) { .debt-row-actions button { transition: background-color 120ms ease, color 120ms ease; } }
+
+/* Quiet in-page navigation: one role, one treatment across sections and dates. */
+:is(.entry-jump-links, .entry-group-heading, .income-calendar) a.nav-shortcut,
+a.mobile-timeline-jump.nav-shortcut {
+ display: inline-flex; align-items: center; justify-content: flex-start; gap: 8px;
+ min-block-size: 44px; padding: 8px 12px; margin: 0; border: 0;
+ border-radius: var(--control-radius); background: transparent; color: var(--accent-dark);
+ font-size: .875rem; font-weight: 600; line-height: 20px; text-decoration: none; box-shadow: none;
+}
+:is(.entry-jump-links, .entry-group-heading, .income-calendar) a.nav-shortcut:hover,
+a.mobile-timeline-jump.nav-shortcut:hover { background: var(--soft); color: var(--accent-dark); box-shadow: none; text-decoration: none; }
+:is(.entry-jump-links, .entry-group-heading, .income-calendar) a.nav-shortcut:focus-visible,
+a.mobile-timeline-jump.nav-shortcut:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.nav-shortcut :is(svg.navigation-icon, .country-flag) { inline-size: 18px; block-size: 18px; flex: none; margin: 0; align-self: center; }
+.nav-shortcut .country-flag { display: inline-flex; align-items: center; justify-content: center; font-size: 18px; line-height: 18px; }
+.expenses-toolbar-box .entry-jump-links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.entry-jump-links > span { padding-inline-end: 4px; }
+.entry-jump-links a[href="#expenses-remittances"] .entry-jump-detail { display: inline; }
+.income-calendar .calendar-paydays a.nav-shortcut { display: grid; grid-template-columns: 18px max-content minmax(0,1fr); inline-size: 100%; gap: 8px; }
+.income-calendar .calendar-paydays .payday-jump time { color: inherit; font-weight: 600; }
+.income-calendar .calendar-paydays .payday-jump > span { font-weight: 400; }
+.income-calendar td > a.nav-shortcut { display: grid; place-items: center; inline-size: calc(100% - 2px); padding: 4px 0; font-weight: 700; }
+.income-calendar td[aria-current="date"] > a.nav-shortcut { box-shadow: inset 0 0 0 1px var(--action-outline); }
+.navigation-arrival { outline: 2px solid var(--accent); outline-offset: 2px; }
+tr.navigation-arrival > td { background-color: #edf4ff !important; }
+@media (prefers-reduced-motion: no-preference) {
+ .navigation-arrival { animation: navigation-arrival 1.8s ease-out both; }
+ @keyframes navigation-arrival { 0%,65% { outline-color: var(--accent); } 100% { outline-color: transparent; } }
+}
+/* Data operations stay together; row density is a separately grouped display preference. */
+.expenses-toolbar-box .timeline-filter-row { align-items: flex-start; gap: 16px 24px; }
+.timeline-query-controls { display: flex; flex: 1 1 42rem; align-items: flex-start; flex-wrap: wrap; gap: 12px 16px; min-inline-size: 0; }
+.expenses-toolbar-box .timeline-query-controls .entry-search { flex: 1 1 16rem; max-inline-size: 30rem; min-inline-size: min(100%,16rem); }
+.timeline-filter-row .timeline-display-controls { flex: 0 0 auto; align-items: center; border-inline-start: 1px solid var(--column-divider); padding-inline-start: 24px; margin-inline-start: auto; }
+.timeline-display-controls .density-control { margin: 0; }
+.timeline-query-controls .entry-sort-control,
+.timeline-display-controls .density-control { display: inline-flex; align-items: center; gap: 8px; margin-block: 0; font-size: .875rem; line-height: 20px; }
+.timeline-query-controls .entry-sort-control { flex: 0 1 auto; }
+.timeline-query-controls .entry-sort-control > span { font-size: inherit; line-height: inherit; }
+.timeline-query-controls #entry-sort,
+.timeline-display-controls #table-density {
+ display: inline-flex; align-items: center; justify-content: space-between; gap: 12px; box-sizing: border-box;
+ min-block-size: 44px; block-size: 44px; padding-block: 11px; padding-inline: 12px;
+ margin: 0; font-family: inherit; font-size: .875rem; font-weight: 400; line-height: 20px;
+ border: 1px solid var(--line); border-radius: var(--control-radius); color: var(--ink); background-color: var(--surface);
+}
+@supports (appearance: base-select) and selector(select::picker(select)) {
+ .timeline-query-controls #entry-sort::picker-icon,
+ .timeline-display-controls #table-density::picker-icon { align-self: center; inline-size: 16px; block-size: 16px; margin: 0; line-height: 16px; flex: none; }
+}
+@media (max-width: 1100px) {
+ .timeline-query-controls { flex-basis: 100%; }
+ .expenses-toolbar-box .timeline-query-controls .entry-search { flex: 1 1 100%; max-inline-size: none; }
+ .timeline-filter-row .timeline-display-controls { margin-inline-start: 0; border-inline-start: 0; padding-inline-start: 0; }
+}
+@media (max-width: 540px) {
+ .timeline-query-controls .entry-sort-control { flex: 1 1 12rem; }
+ .timeline-query-controls #entry-sort { min-inline-size: 0; inline-size: 100%; }
+ .income-calendar .calendar-paydays a.nav-shortcut { gap: 8px; padding-inline: 8px; }
+}
