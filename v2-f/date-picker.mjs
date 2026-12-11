@@ -1,3 +1,4 @@
+import {icon} from "./icons.mjs?release=1.5.0";
 const desktopPicker = matchMedia("(min-width: 641px) and (hover: hover) and (pointer: fine)");
 const monthLabel = new Intl.DateTimeFormat("en-US", {month:"long", year:"numeric", timeZone:"UTC"});
 const dayLabel = new Intl.DateTimeFormat("en-US", {dateStyle:"full", timeZone:"UTC"});
@@ -19,8 +20,8 @@ const stepMonth = (date, offset) => {
  next.setUTCDate(Math.min(day,last.getUTCDate()));
  return next;
 };
-const calendarIcon = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 4v4m8-4v4M4 11h16"/></svg>';
-const arrow = direction => '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+(direction<0?"M10 3.5 5.5 8l4.5 4.5":"m6 3.5 4.5 4.5L6 12.5")+'"/></svg>';
+const calendarIcon = icon('calendar',20);
+const arrow = direction => icon(direction<0?'chevron-left':'chevron-right',16);
 let pickerSequence = 0;
 
 export function enhanceDateFields(dialog, today){

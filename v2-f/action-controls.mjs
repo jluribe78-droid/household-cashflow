@@ -1,8 +1,9 @@
+import {icon} from "./icons.mjs?release=1.5.0";
 import { positionTooltip } from "./tooltip-placement.mjs";
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;", "'":"&#39;",'"':"&quot;"}[c]));
-const paths={'note-edit':'<path d="M12 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7M8 8h3m-3 4h2m-2 4h6m2-11 2-2 3 3-7 7-4 1 1-4Z"/>','use-card':'<rect x="2" y="4" width="18" height="14" rx="2"/><path d="M2 9h18m-4 7h6m-3-3v6M6 14h3"/>',payment:'<path d="M4 6h5m4 0h7M4 12h9m4 0h3M4 18h2m4 0h10"/><circle cx="11" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/>',card:'<rect x="3" y="4" width="18" height="15" rx="2"/><path d="M3 9h18m-9 5h6m-2-2 2 2-2 2"/>',note:'<path d="M14 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-9M8 8h4m-4 4h3m-3 4h6m2-13v6m-3-3h6"/>'};
-export function contextualIcon(action,label,name,kind){
- return '<button type="button" class="tertiary ledger-quiet contextual-icon'+(kind==='use-card'?' contextual-icon-emphasis':'')+'" data-action="'+esc(action)+'" data-action-tip="'+esc(label)+'" aria-label="'+esc(label+' for '+name)+'"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths[kind]+'</svg><span class="contextual-icon-label">'+esc(label)+'</span></button>';
+export function contextualIcon(action,label,name,kind,attribute="data-action"){
+ if(!["data-action","data-debt-action"].includes(attribute))throw Error("Unsupported action attribute");
+ return '<button type="button" class="tertiary ledger-quiet contextual-icon'+(kind==='use-card'?' contextual-icon-emphasis':'')+'" '+attribute+'="'+esc(action)+'" data-action-tip="'+esc(label)+'" aria-label="'+esc(label+' for '+name)+'">'+icon(kind)+'<span class="contextual-icon-label">'+esc(label)+'</span></button>';
 }
 let dismiss=()=>{};
 export const dismissActionTooltip=()=>dismiss();

@@ -1,0 +1,140 @@
+/* One typography and interaction scale per control category. Data-value editors keep their content typography. */
+:root {
+ --action-font: 1rem; --action-line: 24px;
+ --compact-action-font: .875rem; --compact-action-line: 20px;
+ --action-weight: 600; --action-gap: 8px;
+ --heading-copy-gap: 8px; --copy-content-gap: 16px;
+}
+:root :is(button,summary,select)[data-control][data-control-size="regular"] { font-family: inherit; font-size: var(--action-font) !important; line-height: var(--action-line) !important; }
+:root :is(button,summary,select)[data-control][data-control-size="compact"] { font-family: inherit; font-size: var(--compact-action-font) !important; line-height: var(--compact-action-line) !important; }
+:root :is(button,summary)[data-control]:not([data-control="value"],[data-control="month"],[data-control="date"]) { font-weight: var(--action-weight); }
+:root button[data-control]:not([data-control="value"],[data-control="help"],[data-control="date"],[data-control="icon"],[data-control="tab"]) {
+ display: inline-flex; align-items: center; justify-content: center; gap: var(--action-gap);
+ max-inline-size: 100%; margin-block: 0; border-radius: var(--control-radius); text-decoration: none;
+}
+:root button[data-control-size="regular"]:not([data-control="value"],[data-control="icon"],[data-control="tab"]) { min-block-size: 44px !important; padding: 9px 16px !important; }
+:root button[data-control-size="compact"]:not([data-control="value"],[data-control="icon"],[data-control="help"],[data-control="date"]) { min-block-size: 36px !important; padding: 7px 8px !important; }
+:root button[data-control="primary"] { background: var(--accent); border: 1px solid var(--accent); color: #fff; }
+:root button[data-control="secondary"] { background: transparent; border: 1px solid var(--accent-dark); color: var(--accent-dark); }
+:root button[data-control="quiet"] { background: transparent; border: 1px solid transparent; color: var(--accent-dark); }
+:root button[data-control="menu"] { display: flex; justify-content: flex-start; inline-size: 100%; text-align: start; min-block-size: 44px !important; padding: 9px 12px !important; background: transparent; border: 1px solid transparent; color: var(--accent-dark); }
+:root button[data-control="menu"]:has(small) { display: grid; justify-items: start; gap: 4px; }
+button[data-control="menu"] strong { font-size: 1rem; line-height: 24px; font-weight: 600; }
+button[data-control="menu"] small { font-size: .875rem; line-height: 20px; font-weight: 400; }
+:root button[data-control="danger"] { background: var(--expense); border: 1px solid var(--expense); color: #fff; }
+:root button[data-control="danger-quiet"] { background: transparent; border: 1px solid transparent; color: var(--expense); }
+:root button[data-control="format"] { border: 1px solid var(--line); background: transparent; color: var(--accent-dark); }
+:root button[data-control]:is([data-control="secondary"],[data-control="quiet"],[data-control="menu"],[data-control="format"]):is(:hover,:focus-visible):not(:disabled) { background: var(--soft); }
+:root button[data-control="primary"]:hover:not(:disabled) { background: var(--accent-dark); }
+:root button[data-control="danger"]:hover:not(:disabled) { filter: brightness(.9); }
+:root button[data-control="danger-quiet"]:is(:hover,:focus-visible):not(:disabled) { background: #fff0f1; }
+:root :is(button,summary,select)[data-control]:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 2px; }
+.action-glyph { display: block; flex: none; color: inherit; }
+button .action-glyph:not([width="16"]):not([width="20"]) { inline-size: 18px; block-size: 18px; }
+/* Preserve compact icon geometry and the established first-line coverage alignment. */
+:root button[data-control="icon"][data-control-size="compact"] { display: inline-flex; align-items: center; justify-content: center; inline-size: 36px; block-size: 36px; min-inline-size: 36px; min-block-size: 36px; padding: 0; background: transparent; border: 1px solid transparent; color: var(--accent-dark); }
+:root button[data-control="icon"].icon-remove { color: var(--expense); }
+:root button[data-control="icon"]:is(:hover,:focus-visible):not(:disabled) { background: var(--soft); }
+:root button[data-control="icon"].icon-remove:is(:hover,:focus-visible):not(:disabled) { background: #fff0f1; }
+:root button[data-control="icon"][data-control-size="structural"] { min-inline-size: 44px; min-block-size: 44px; padding: 0; }
+:root button.contextual-icon[data-control="quiet"] { min-block-size: 36px; gap: 8px; }
+:root button.quick-clear[data-control="quiet"] { display: inline-flex; align-items: center; gap: 8px; }
+/* Native links remain links; they use the navigation/prose rules rather than action priority colors. */
+:root summary[data-control="disclosure"] { display: flex; align-items: center; justify-content: flex-start; gap: 8px; min-block-size: 44px; padding: 8px 12px; border: 0; border-radius: var(--control-radius); color: var(--accent-dark); background: transparent; list-style: none; }
+summary[data-control="disclosure"]::-webkit-details-marker { display: none; }
+summary[data-control="disclosure"]::marker { content: ''; }
+summary[data-control="disclosure"] .disclosure-glyph { transform: rotate(-90deg); transition: transform 150ms ease; }
+details[open] > summary[data-control="disclosure"] .disclosure-glyph { transform: rotate(0); }
+summary[data-control="disclosure"]:is(:hover,:focus-visible) { background: var(--soft); }
+:root summary[data-control="disclosure"][data-control-size="heading"] { font-size: 1.125rem; line-height: 24px; font-weight: 700; color: var(--ink); padding-inline: 0; }
+:root summary[data-control="utility"] { gap: 8px; }
+:root select[data-control="picker"] { font-weight: 400; }
+:root .budget-form :is(input:not([type="checkbox"],[type="radio"]),select,textarea),
+:root .planner-dialog :is(input:not([type="checkbox"],[type="radio"]),select,textarea) { font-size: 1rem; line-height: 24px; font-weight: 400; }
+/* Align visible Actions content, with trailing help occupying its separate rail. */
+@media (min-width: 641px) and (pointer: fine), (min-width: 961px) {
+ .expenses-panel .entries-table.entries-table .timeline-row > [data-field="actions"] { text-align: end; }
+ .expenses-panel .entries-table.entries-table .timeline-row > [data-field="actions"] > .transfer-row-action { margin-inline-start: auto; margin-inline-end: -8px; }
+ .expenses-panel .entries-table.entries-table .timeline-row > [data-field="actions"] .entry-row-actions { justify-content: flex-end; margin-inline-end: -9px; }
+}
+/* Heading and supporting copy use an 8px related-content gap and 16px before the next block. */
+.expenses-panel .entry-group-heading:has(+ .cop-expense-reference) { margin-block-end: 0; padding-block-end: 0; }
+.expenses-panel .entry-group-heading + .cop-expense-reference { margin-block: 8px 16px; }
+:where(.card,.review-card,.overview-section,.form-section,section) > :is(h2,h3,h4) + p,
+:where(.card,.review-card,.overview-section,section) > .split-head + p { margin-block-start: var(--heading-copy-gap); margin-block-end: var(--copy-content-gap); }
+.debt-tracker .split-head p, .remittance-plan-summary p { margin-block-start: var(--heading-copy-gap); }
+.dialog-heading + .dialog-body > p:first-child { margin-block-start: 0; }
+@media (max-width: 640px), (pointer: coarse) {
+ :root button[data-control-size="compact"]:not([data-control="value"],[data-control="help"],[data-control="date"]) { min-block-size: 44px !important; }
+ :root button[data-control="icon"][data-control-size="compact"] { inline-size: 44px; block-size: 44px; min-inline-size: 44px; min-block-size: 44px; }
+ :root button[data-control-size="compact"]:not([data-control="value"],[data-control="icon"],[data-control="help"],[data-control="date"]) { padding-block: 11px !important; }
+}
+@media (prefers-reduced-motion: reduce) { summary[data-control="disclosure"] .disclosure-glyph { transition: none; } }
+/* Visibility is behavioral state and must win over a control's display layout. */
+:root [data-control][hidden] { display: none !important; }
+.entries-table .status-actions { align-items: center; }
+:root select[data-control="picker"] {
+ appearance: none; min-block-size: 44px; padding-inline-end: 36px !important;
+ background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23144787' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+ background-size: 16px; background-repeat: no-repeat; background-position: right 12px center;
+}
+@supports (appearance: base-select) and selector(select::picker(select)) {
+ :root select[data-control="picker"], :root select[data-control="picker"]::picker(select) { appearance: base-select; }
+ :root select[data-control="picker"] { display: inline-flex; align-items: center; gap: 12px; background-image: none; padding-inline-end: 12px !important; }
+ :root select[data-control="picker"]::picker-icon { content: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23144787' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); inline-size: 16px; block-size: 16px; align-self: center; margin: 0; }
+ :root select[data-control="picker"]::picker(select) { position-area: block-end span-inline-start; position-try-fallbacks: flip-block, flip-inline; max-inline-size: min(28rem,calc(100vw - 16px)); padding: 4px; border: 1px solid var(--line); border-radius: var(--control-radius); background: var(--surface); color: var(--ink); }
+ :root select[data-control="picker"] option { padding: 8px 12px; border-radius: var(--control-radius); }
+ :root select[data-control="picker"] option:is(:hover,:checked) { background: var(--soft); }
+}
+:root button[data-control="chip"] { border: 1px solid #c8d7ec; background: #e8effa; color: var(--accent-dark); }
+:root button[data-control="chip"]:is(:hover,:focus-visible) { background: #dce8fb; }
+:root button[data-control="icon"][data-control-size="structural"] { background: transparent; border: 1px solid transparent; color: var(--accent-dark); }
+:root #household-income-toggle[data-control="icon"] { background: var(--soft); }
+/* Actions tracks fit their longest label; align the glyph/text edge, not transparent button padding. */
+@media (min-width: 641px) and (pointer: fine), (min-width: 961px) {
+ .expenses-panel .entries-table.entries-table .timeline-row > [data-field="actions"] { min-inline-size: 12rem; }
+ .expenses-panel .entries-table.entries-table .timeline-row > [data-field="actions"] > .transfer-row-action { margin-inline-end: -9px; min-inline-size: max-content; }
+}
+.entries-table a.transfer-row-action { display: inline-flex; align-items: center; justify-content: center; min-block-size: 36px; padding: 7px 8px; border: 1px solid transparent; border-radius: var(--control-radius); font-size: .875rem; line-height: 20px; font-weight: 600; color: var(--accent-dark); text-decoration: none; white-space: nowrap; }
+.entries-table a.transfer-row-action:is(:hover,:focus-visible) { background: var(--soft); }
+.entries-table a.transfer-row-action:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 2px; }
+@media (max-width: 640px), (pointer: coarse) { .entries-table a.transfer-row-action { min-block-size: 44px; padding-block: 11px; } }
+/* Responsive disclosure controls remain mobile-only even when they share icon-button styling. */
+:root button.agenda-details[data-control] { display: none; }
+@media (max-width: 640px), (max-width: 960px) and (pointer: coarse) {
+ :root button.agenda-details[data-control] { display: inline-flex; }
+}
+/* Standalone card shortcuts share the established navigation family; prose/value links stay inline. */
+a.nav-shortcut:not(.mobile-timeline-jump) { display: inline-flex; align-items: center; gap: 8px; min-block-size: 44px; padding: 8px 12px; border-radius: var(--control-radius); background: transparent; color: var(--accent-dark); font-size: .875rem; line-height: 20px; font-weight: 600; text-decoration: none; }
+a.nav-shortcut:not(.mobile-timeline-jump):is(:hover,:focus-visible) { background: var(--soft); }
+a.nav-shortcut:not(.mobile-timeline-jump):focus-visible { outline: 2px solid var(--focus-color); outline-offset: 2px; }
+:root { --row-icon-size: 36px; }
+@media (pointer: coarse) {
+ :root { --row-icon-size: 44px; }
+ .expenses-panel .entries-table .cell-status-action { --coverage-action-size: 44px; }
+}
+@media (min-width: 641px) and (pointer: fine), (min-width: 961px) {
+ .expenses-panel .entries-table.entries-table .timeline-row > [data-field="actions"] .entry-row-actions { margin-inline-end: calc((18px - var(--row-icon-size)) / 2); }
+}
+.entry-column-heading .entry-help[data-control="help"] { inline-size: 24px; min-inline-size: 24px; block-size: 24px; }
+/* Legacy table selectors must not turn an icon-plus-label control back into an inline block. */
+:root button[data-control]:is([data-control="primary"],[data-control="secondary"],[data-control="quiet"],[data-control="danger"],[data-control="danger-quiet"],[data-control="format"],[data-control="chip"]):not([hidden]) { display: inline-flex !important; flex-wrap: nowrap; }
+:root button[data-control="menu"]:not([hidden]) { display: flex !important; }
+:root button[data-control="menu"]:has(small):not([hidden]) { display: grid !important; }
+@media (min-width: 641px) and (pointer: fine), (min-width: 961px) {
+ .expenses-panel .entries-table.entries-table .timeline-row > [data-field="actions"] { min-inline-size: 11.5rem; }
+ .expenses-panel .entries-table.entries-table td[data-field="coverage"],
+ .expenses-panel .entries-table.entries-table th:has([data-column="coverage"]) { min-inline-size: 16rem; }
+}
+@media (min-width: 641px) and (pointer: fine), (min-width: 961px) {
+ .expenses-panel .entries-table.entries-table th:has(.entry-column-heading[data-column="coverage"]) { min-inline-size: 16rem; }
+}
+:root button[data-control="disclosure-button"] { background: transparent; border: 1px solid transparent; color: var(--accent-dark); }
+:root button[data-control="disclosure-button"]:not([hidden]) { display: inline-flex !important; }
+button[data-control="disclosure-button"] .disclosure-glyph { transform: rotate(-90deg); }
+button[data-control="disclosure-button"][aria-expanded="true"] .disclosure-glyph { transform: rotate(0); }
+.income-settings > summary[data-control="disclosure"] { padding-inline: 8px; }
+.income-settings > summary .disclosure-glyph { margin-inline-start: auto; }
+summary[data-control="utility"] .menu-caret { transition: transform 150ms ease; }
+details[open] > summary[data-control="utility"] .menu-caret { transform: rotate(180deg); }
+@media (prefers-reduced-motion: reduce) { summary[data-control="utility"] .menu-caret { transition: none; } }

@@ -1,11 +1,13 @@
+import {icon} from "./icons.mjs?release=1.5.0";
+import {enhanceControls,observeControls} from "./control-system.mjs?release=1.5.0";
 import { navigationIcon, arriveAt } from "./navigation.mjs";
 import { restoreBudget as restore } from "./debt-model.mjs";
-import { createDebtTracker } from "./debt-ui.mjs";
+import { createDebtTracker } from "./debt-ui.mjs?release=1.5.0";
 import { positionTooltip } from "./tooltip-placement.mjs";
 import { emptyFilters, filterCount, sortOptions, tableView } from "./table-view.mjs";
-import { contextualIcon, dismissActionTooltip, mountActionTooltips } from "./action-controls.mjs?release=1.4.1";
+import { contextualIcon, dismissActionTooltip, mountActionTooltips } from "./action-controls.mjs?release=1.5.0";
 import { cashShortfalls } from "./cash-explanation.mjs";
-import { enhanceDateFields } from "./date-picker.mjs";
+import { enhanceDateFields } from "./date-picker.mjs?release=1.5.0";
 import { calendarWeeks, entryStatus } from "../v2-d/month-calendar.mjs";
 import { formatNoteSelection, noteLimit, renderEntryNote } from "../v2-d/entry-notes.mjs";
 import { budgetCloud } from "../v2-d/sync-store.mjs";
@@ -146,13 +148,11 @@ const schoolEstimated=r=>r.note?.startsWith(schoolEstimatePrefix);
 const estimatedPaycheck=r=>schoolEstimated(r)||r.note===backupPaycheckEstimate;
 let sync;
 const update=()=>{const saved=save();render();if(saved)void sync?.reconcile();return saved;};
-const button=(label,action,cls="")=>'<button type="button" class="'+cls+'" data-action="'+action+'">'+label+'</button>';
+const button=(label,action,cls="")=>'<button type="button" class="'+cls+'" data-action="'+action+'">'+(!label.includes('<')&&['add:income','add:expense','allocation','scenario'].includes(action)?icon('add'):'')+label+'</button>';
 function rowIcon(kind,action,name){
  const remove=kind==="remove";
  const label=(remove?"Remove ":"Edit ")+name;
- const path=remove?"M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5":"m14.5 5.5 4 4M4 20l4.8-.9L20 7.9a2.8 2.8 0 0 0-4-4L4.9 15.1 4 20Z";
- return '<button type="button" class="tertiary icon-edit row-icon'+(remove?' icon-remove':'')+'" data-action="'+esc(action)+'" aria-label="'+esc(label)+'" data-action-tip="'+esc(label)+'">'+
-  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg></button>';
+ return '<button type="button" class="tertiary icon-edit row-icon'+(remove?' icon-remove':'')+'" data-action="'+esc(action)+'" aria-label="'+esc(label)+'" data-action-tip="'+esc(label)+'">'+icon(remove?'remove':'edit')+'</button>';
 }
 const rowActions=content=>'<div class="entry-row-actions" role="group" aria-label="Row actions">'+content+'</div>';
 const options=(values,value)=>values.map(v=>'<option'+(v===value?' selected':'')+'>'+esc(v)+'</option>').join("");
@@ -190,7 +190,7 @@ function monthSwitcher(all){
  const monthLabel=monthName(month);
  const monthShortLabel=monthLabel.replace(/ \d{4}$/, "");
  const years=[...new Set(all.map(key=>key.slice(0,4)))].reverse();
- const chevron=direction=>'<svg class="month-chevron" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+({prev:"M10 3.5 5.5 8l4.5 4.5",next:"M6 3.5 10.5 8 6 12.5",down:"M3.5 6 8 10.5 12.5 6"}[direction])+'"/></svg>';
+ const chevron=direction=>icon({prev:'chevron-left',next:'chevron-right',down:'chevron'}[direction],16).replace('class="action-glyph"','class="action-glyph month-chevron"');
  const step=(direction,key)=>'<button type="button" class="month-step" data-month="'+(key??"")+'" data-step="'+direction+'" aria-label="'+(direction==="prev"?"Previous saved month":"Next saved month")+'"'+(key?"":" disabled")+'>'+chevron(direction)+'</button>';
  return '<div class="month-navigation"><div class="month-switcher" role="group" aria-label="Saved month navigation">'+step("prev",all[index-1])+
  '<details class="month-picker"><summary id="month-picker-trigger" aria-label="'+esc(monthName(month)+", choose a saved month")+'"><h1>'+monthName(month)+chevron("down")+'</h1></summary>'+
@@ -209,7 +209,7 @@ function addDialogClose(dialog, heading){
  close.type="button";
  close.className="tertiary dialog-close";
  close.setAttribute("aria-label","Close dialog");
- close.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>';
+ close.innerHTML=icon('close',20);
  close.onclick=()=>dialog.close();
  heading.append(close);
 }
@@ -235,6 +235,7 @@ const form=(title,body,onSave,cta="Save",remove=null,ctaClass="primary",d=$("dia
  enhanceDateFields(d,localDay());
  d.showModal();
  addDialogClose(d,d.querySelector(".dialog-heading"));
+ enhanceControls(d);
  if(ctaClass==="danger-button")d.querySelector("[data-dialog-cancel]").focus();
 };
 function setupSync(){
@@ -531,7 +532,7 @@ function render(){
    entry({...existing,...draft,excludedFromForecast:undefined,note:concerns.join(" · ")},"transfer",true);
   }
   });
-  planner.querySelector("[data-open-planner]").classList.add("tertiary","contextual-outline");
+  planner.querySelector("[data-open-planner]").classList.add("tertiary","ledger-quiet");
   const plannerDialog=planner.querySelector(".planner-dialog");
   addDialogClose(plannerDialog,plannerDialog.querySelector(".planner-dialog-heading"));
   enhanceDateFields(plannerDialog,localDay());
@@ -547,6 +548,7 @@ function render(){
   plannerActions.before(transferTools);
   plannerActions.append(plannerActions.querySelector("[data-use-plan]"));
  }
+ enhanceControls();
  const toolbar=$("expenses-toolbar");
  if(toolbar){
   toolbar.parentElement.style.setProperty("--expenses-toolbar-height",toolbar.offsetHeight+"px");
@@ -639,7 +641,8 @@ function positionIncomePanel(){
  const control=$("household-income-close");
  const label=incomeExpanded?"Collapse Household income":"Pin Household income";
  control.setAttribute("aria-label",label);
- control.title=label;
+ control.dataset.actionTip=label;
+ control.removeAttribute("title");
  $("household-income-toggle").setAttribute("aria-expanded",String(incomeExpanded||previewing));
  const toggleLabel=previewing?"Pin Household income":"Show Household income";
  $("household-income-toggle").setAttribute("aria-label",toggleLabel);
@@ -795,7 +798,7 @@ function overview(m,summary){
  const cards=currencies.map(c=>{
   const figures=summary[c], incomplete=figures.unknown||figures.unscheduled;
   return '<article class="card overview-currency"><div class="split-head"><h3>'+countryHeading(c)+'</h3>'+
-   '<a href="#expenses-'+c.toLowerCase()+'" data-overview-entry>'+c+' entries</a></div>'+
+   '<a class="nav-shortcut" href="#expenses-'+c.toLowerCase()+'" data-overview-entry>'+navigationIcon('timeline')+c+' entries</a></div>'+
    '<dl class="overview-balances">'+
     '<div><dt>Cleared balance'+(!m.closed&&balanceDate.startsWith(month)?' <small>as of '+paydayLabel(balanceDate)+'</small>':"")+'</dt><dd class="'+(figures.cleared===null?"muted":"")+'">'+available(figures.cleared,c)+'</dd></div>'+
     '<div><dt>'+(m.closed?"Confirmed closing":"Projected closing")+'</dt><dd class="'+(figures.ending===null?"muted":!m.closed&&figures.ending<0?"forecast-negative":"")+'">'+available(figures.ending,c)+'</dd></div>'+
@@ -840,7 +843,7 @@ function overview(m,summary){
  const review='<section class="overview-section needs-review" aria-labelledby="needs-review-heading"><h2 id="needs-review-heading">Needs review</h2>'+
   (m.closed?'<p class="muted">This month is closed.</p>':'<div class="review-grid">'+
   '<article class="review-card"><h3>Bills due</h3>'+(nextBills?'<ul class="overview-bills">'+nextBills+'</ul>':'<p class="muted">No dated unpaid bills this month.</p>')+
-  (pendingBills.length>4?'<a href="#cash-flow-timeline" data-overview-entry>View all entries</a>':"")+'</article>'+
+  (pendingBills.length>4?'<a class="nav-shortcut" href="#cash-flow-timeline" data-overview-entry>'+navigationIcon('timeline')+'View all entries</a>':"")+'</article>'+
   '<article class="review-card"><h3>Cash shortfalls</h3>'+(shortfallList||'<p class="muted">'+(incompleteForecast?"Add missing balances, dates or amounts to check coverage.":"No shortfalls in this month’s projection.")+'</p>')+
   (shortfallRows.length&&incompleteForecast?'<p class="muted">Some movements are missing a date or amount.</p>':"")+'</article>'+
   '<article class="review-card"><h3>COP coverage</h3><p>'+copStatus+'</p>'+
@@ -877,7 +880,7 @@ function overview(m,summary){
  }).join("");
  return '<div class="overview-layout">'+review+'<div class="overview-section"><h2>Cash by currency</h2><div class="cards overview-cards">'+cards+'</div></div>'+
   '<section class="overview-section">'+incomeCalendar(summary,"h2")+'</section>'+
-  '<section class="overview-section"><div class="split-head"><h2>Monthly activity</h2><a href="#expenses-remittances" data-overview-entry>Open remittances</a></div>'+
+  '<section class="overview-section"><div class="split-head"><h2>Monthly activity</h2><a class="nav-shortcut" href="#expenses-remittances" data-overview-entry>'+navigationIcon('transfer')+'Open remittances</a></div>'+
   '<p class="overview-note">Expenses include transfer fees. Money moved between USD and COP is shown in Remittances.</p>'+
   table(["Currency","Cleared income","Cleared expenses",m.closed?"Cleared net":"Projected net"],totals,"overview-activity-table","Monthly activity by currency")+
   '<details class="overview-timeline"><summary>Combined USD equivalent</summary><p>'+ (rate?cash(net,"USD")+" · Cleared net at "+esc(rate)+" COP per USD":"Set a planning rate to calculate the combined cleared net.")+
@@ -885,7 +888,7 @@ function overview(m,summary){
   '<section class="overview-section"><h2>Cash timeline</h2>'+timeline+'</section></div>';
 }
 const entryHelp=(label,description)=>'<button type="button" class="entry-help" aria-label="'+esc("About "+label)+
- '" data-entry-help="'+esc(description)+'"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 7.2v3.7" stroke-linecap="round"/><circle cx="8" cy="5.3" r=".65" fill="currentColor" stroke="none"/></svg></button>';
+ '" data-entry-help="'+esc(description)+'"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="8" cy="8" r="6"/><path d="M8 7.2v3.7" stroke-linecap="round"/><circle cx="8" cy="5.3" r=".65" fill="currentColor" stroke="none"/></svg></button>';
 const entryColumns=[
  ["Item","The name of the entry. Select an editable cell to change its value."],
  ["Type","The icon identifies income, an expense, or a remittance."],
@@ -916,7 +919,7 @@ function mountEntrySearch(toolbar){
  let announcementTimer;
  const chips=()=>{
   const values=Object.entries(tableFilters).flatMap(([field,value])=>Array.isArray(value)?value.map(label=>[field,label,label]):value&&value!=="all"?[[field,String(value),field==="scope"?({usd:"USD",cop:"COP",remittances:"Remittances"}[value]):field==="from"?"From "+value:field==="through"?"Through "+value:"No date"]]:[]);
-  $("active-entry-filters").innerHTML=values.map(([field,value,label])=>'<button class="filter-chip" type="button" data-remove-entry-filter="'+field+':'+encodeURIComponent(value)+'" aria-label="Remove filter: '+esc(label)+'">'+esc(label)+'<span aria-hidden="true">×</span></button>').join("")+
+  $("active-entry-filters").innerHTML=values.map(([field,value,label])=>'<button class="filter-chip" type="button" data-remove-entry-filter="'+field+':'+encodeURIComponent(value)+'" aria-label="Remove filter: '+esc(label)+'">'+esc(label)+icon('close',16)+'</button>').join("")+
    (values.length?'<button type="button" class="tertiary ledger-quiet" data-clear-filters>Clear filters</button>':"");
   filtersButton.innerHTML=filterIcon+"Filters"+(values.length?" ("+values.length+")":"");
  };
@@ -1165,10 +1168,7 @@ function entries(m,allReports){
    contextualIcon("cover-card:"+r.id,actionLabel,r.name,actionLabel==="Use card"?"use-card":r.cardPlan?"card":"payment"):"";
   if(r.cardPlan){
    const card=r.cardPlan;
-   const charge=Math.min(card.charge,outgoing?.amount??card.charge);
-   const remainder=Math.max(0,(outgoing?.amount??charge)-charge);
-   const detail=posted&&!card.due&&!card.appliesToPosted?"Planned card":cash(charge,cc)+" on credit · "+cash(remainder,cc)+" from cash";
-   return '<div class="payment-plan"><div class="cell-status-action"><strong>'+esc(card.name)+'</strong>'+edit+'</div>'+warning+'<small>'+detail+'</small>'+
+   return '<div class="payment-plan"><div class="cell-status-action"><strong>'+esc(card.name)+'</strong>'+edit+'</div>'+warning+
     (card.due?'<small>'+(card.posted?"Paid ":"Pay ")+paydayLabel(card.posted||card.due)+'</small>':"")+'</div>';
   }
   const coverage=posted||closed?"Cash":value==null?"Cash coverage unknown":value>=0?"Cash covers":"Cash short";
@@ -1270,7 +1270,7 @@ function entries(m,allReports){
  const incomeIcon=collapse=>'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="'+
   (collapse?"M2 6h13M2 12h11M2 18h13M22 8l-4 4 4 4":"M9 6h13M11 12h11M9 18h13M2 8l4 4-4 4")+'"/></svg>';
  const incomeToggle='<button type="button" id="household-income-toggle" class="tertiary" aria-expanded="false" aria-controls="household-income-panel" aria-label="Show Household income" data-action-tip="Show Household income">'+incomeIcon(false)+'</button>';
- const plus='<span class="create-icon" aria-hidden="true">+</span> ';
+ const plus=icon("add");
  const incomeClose='<button type="button" id="household-income-close" class="tertiary" aria-label="Pin Household income">'+
   '<span class="income-pin-icon">'+incomeIcon(false)+'</span><span class="income-collapse-icon">'+incomeIcon(true)+'</span></button>';
  const income='<section class="income-panel" id="household-income-panel" aria-labelledby="household-income-heading" hidden>'+
@@ -1505,7 +1505,7 @@ function clearAction(r,side=""){
  if(r.skipped||state.months[month].closed||(side==="COP"?r.receivedActual!==null&&r.arrivalActual:r.actual!==null&&r.actualDate))return "";
  const label=side?"Clear "+side:"Clear";
  return '<button type="button" class="tertiary quick-clear ledger-quiet" data-action="clear:'+esc(r.id)+':'+side+'" aria-label="'+
-  esc(label+" for "+r.name)+'" title="'+(side?label:"Mark as cleared")+'"><span aria-hidden="true">✓</span> '+label+'</button>';
+  esc(label+" for "+r.name)+'" title="'+(side?label:"Mark as cleared")+'">'+icon("check")+label+'</button>';
 }
 function removal(r){
  return {
@@ -2422,3 +2422,5 @@ if(entryAnchor())requestAnimationFrame(()=>{
  if(target?.matches('.income-entry')){target.closest('.income-group').open=true;positionIncomePanel();}
  arriveAt(target,{block:target?.matches('.income-entry')?'center':'start'});
 });
+
+observeControls();

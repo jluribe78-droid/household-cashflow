@@ -1,10 +1,12 @@
+import {icon} from "./icons.mjs?release=1.5.0";
+import {contextualIcon} from "./action-controls.mjs?release=1.5.0";
 import { debtSummary, recordBalance, validateDebt, parseDebtSnapshot, mergeDebtSnapshot } from './debt-model.mjs';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;', '"':'&quot;',"'":'&#39;'}[c]));
 const money=(value,currency)=>value===null?'Unknown':new Intl.NumberFormat('en-US',{style:'currency',currency,currencyDisplay:'narrowSymbol',maximumFractionDigits:currency==='COP'?0:2}).format(value)+' '+currency;
 const field=(label,name,value,type='text',attrs='')=>'<label>'+label+'<input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+attrs+'></label>';
 const numeric=(label,name,value,attrs='')=>field(label,name,value,'number','step="any" '+attrs);
 const choice=(label,name,values,value)=>'<label>'+label+'<select name="'+name+'">'+values.map(option=>'<option'+(value===option?' selected':'')+'>'+esc(option)+'</option>').join('')+'</select></label>';
-const action=(label,value,cls='tertiary ledger-quiet')=>'<button type="button" class="'+cls+'" data-debt-action="'+esc(value)+'">'+esc(label)+'</button>';
+const action=(label,value,cls='tertiary ledger-quiet')=>'<button type="button" class="'+cls+'" data-debt-action="'+esc(value)+'">'+(value==='add'?icon('add'):'')+esc(label)+'</button>';
 const num=(data,key)=>data.get(key)===''?null:Number(data.get(key));
 export function createDebtTracker({budget,form,notify,today,activity,dismissTooltip}){
  let query='',currency='all',showArchived=false,sort='balance',pending;
@@ -30,7 +32,7 @@ export function createDebtTracker({budget,form,notify,today,activity,dismissTool
     '<td data-label="Balance">'+money(a.balance,a.currency)+(utilization!==null?'<small>'+utilization.toFixed(1)+'% of '+money(a.limit,a.currency)+' limit</small>':'')+'</td>'+
     '<td data-label="APR">'+(a.apr===null?'Not set':a.apr.toFixed(2)+'%')+'</td><td data-label="Minimum">'+money(a.minimum,a.minimumCurrency)+(a.minimumEstimated?'<small>Approximate</small>':'')+'</td>'+
     '<td data-label="Due date">'+esc(a.dueDate||'Not set')+'</td><td data-label="Balance as of"><time>'+a.asOf+'</time></td><td data-label="Actions"><div class="debt-row-actions">'+
-    action('Update balance','balance:'+a.id)+action('Edit account','edit:'+a.id)+(a.paymentMethod?action('View activity','activity:'+a.id):'')+action(a.archived?'Restore account':'Archive account','archive:'+a.id)+'</div></td></tr>';
+    action('Update balance','balance:'+a.id)+contextualIcon('edit:'+a.id,'Edit account',a.name,'edit','data-debt-action')+(a.paymentMethod?action('View activity','activity:'+a.id):'')+action(a.archived?'Restore account':'Archive account','archive:'+a.id)+'</div></td></tr>';
   }).join('');
   return '<section class="debt-tracker" id="debt-tracker"><div class="split-head"><div><h2>Credit &amp; debt</h2><p class="muted">Your manually updated account balances, separate from cash available to spend.</p></div><div class="actions">'+action('Add debt account','add','primary')+action('Import debt snapshot','import','secondary')+'</div></div><input type="file" id="debt-snapshot-file" accept=".json,application/json" hidden>'+
    '<div class="debt-summary">'+cards+'<article class="card"><h3>Monthly minimums</h3><p class="debt-minima">'+(minimum||'Not set')+'</p><small>Shown in each payment’s currency. Estimates are labeled.</small></article></div>'+
