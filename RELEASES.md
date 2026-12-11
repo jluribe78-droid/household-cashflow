@@ -1,5 +1,13 @@
 # Releases
 
+## v1.5.0 · December 11, 2026
+
+Whole-app icon and CTA audit introduces shared glyphs and control-category styling across tables, cards, menus and dialogs. Regular actions use 16px/24px typography; contextual/toolbar actions use 14px/20px. Button borders, focus rings, radii, padding, hover states and touch targets follow shared rules. Creation/check/edit/remove/note/payment/calendar/close/disclosure icons are reused; native data-value typography and responsive visibility are preserved.
+
+Actions-column labels and glyphs align by their visible edge. Heading/supporting copy gaps are tighter and consistent. Coverage keeps card names and actions while hiding the on-credit/from-cash breakdown at the user’s request. Financial allocation, debt accounts, ledger calculations and backups remain unchanged.
+
+Validated all five views and core forms at desktop/tablet/mobile widths, coarse-pointer targets, date-picker keyboard behavior and existing ledger/filter/sort/navigation regressions.
+
 ## v1.4.1 · December 11, 2026
 
 Numeric table headings, body values and footer totals now share a text edge with trailing help in a dedicated rail, including sticky headers. Coverage actions align with the first text line, including wrapped card names. Edit payment uses adjustment sliders; Add/Edit note use distinct plus/pencil variants.
