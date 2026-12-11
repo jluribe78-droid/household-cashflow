@@ -1,3 +1,5 @@
+import { emptyFilters, filterCount, sortOptions, tableView } from "./table-view.mjs";
+import { contextualIcon, dismissActionTooltip, mountActionTooltips } from "./action-controls.mjs";
 import { cashShortfalls } from "./cash-explanation.mjs";
 import { enhanceDateFields } from "./date-picker.mjs";
 import { calendarWeeks, entryStatus } from "../v2-d/month-calendar.mjs";
@@ -68,7 +70,23 @@ let referenceRate=null, referenceRequest=null, referenceChecked=0, referenceDay=
 const postingTrmRequests=new Map();
 const postingTrmRates=new Map();
 const postingTrmRetries=new Map();
-let searchedMonth, entryQuery="";
+let searchedMonth, entryQuery="", tableFilters=emptyFilters(), tableSort="date-asc";
+const tableViewKey="household-table-view-"+(shortfallDemo?"sample":"live");
+try{
+ const saved=JSON.parse(sessionStorage.getItem(tableViewKey));
+ if(saved){
+  entryQuery=typeof saved.query==="string"?saved.query.slice(0,256):"";
+  tableSort=Object.hasOwn(sortOptions,saved.sort)?saved.sort:"date-asc";
+  tableFilters={...emptyFilters(),...saved.filters};
+  if(!["all","usd","cop","remittances"].includes(tableFilters.scope))tableFilters.scope="all";
+  for(const field of ["types","statuses","payments","attention"])tableFilters[field]=Array.isArray(tableFilters[field])?tableFilters[field].filter(value=>typeof value==="string"):[];
+  for(const field of ["from","through"])if(!/^\d{4}-\d{2}-\d{2}$/.test(tableFilters[field]))tableFilters[field]="";
+  tableFilters.undated=tableFilters.undated===true;
+  searchedMonth=typeof saved.month==="string"?saved.month:undefined;
+ }
+}catch{}
+const tableMetadata=new Map();
+let viewSequence=0;
 let state=blank(),tab=entryAnchor()?"Entries":"Overview",month,selected=[];
 const toolbarObserver=new ResizeObserver(([entry])=>{
  const toolbar=entry?.target;
@@ -129,7 +147,7 @@ function rowIcon(kind,action,name){
  const remove=kind==="remove";
  const label=(remove?"Remove ":"Edit ")+name;
  const path=remove?"M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5":"m14.5 5.5 4 4M4 20l4.8-.9L20 7.9a2.8 2.8 0 0 0-4-4L4.9 15.1 4 20Z";
- return '<button type="button" class="tertiary icon-edit row-icon'+(remove?' icon-remove':'')+'" data-action="'+esc(action)+'" aria-label="'+esc(label)+'" title="'+esc(label)+'">'+
+ return '<button type="button" class="tertiary icon-edit row-icon'+(remove?' icon-remove':'')+'" data-action="'+esc(action)+'" aria-label="'+esc(label)+'" data-action-tip="'+esc(label)+'">'+
   '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+path+'"/></svg></button>';
 }
 const rowActions=content=>'<div class="entry-row-actions" role="group" aria-label="Row actions">'+content+'</div>';
@@ -414,13 +432,14 @@ const headingPairsObserver=new ResizeObserver(entries=>{
  }
 });
 function render(){
+ dismissActionTooltip();
  cancelIncomeExit();
  headingPairsObserver.disconnect();
  stickyHeadersObserver.disconnect();
  renderedDay=localDay();
  if(searchedMonth!==month){
+  if(searchedMonth){tableFilters.from="";tableFilters.through="";tableFilters.undated=false;}
   searchedMonth=month;
-  entryQuery="";
  }
  closeEntryHelp();
  toolbarObserver.disconnect();
@@ -870,60 +889,122 @@ const entryColumns=[
  ["Actions","Edit the entry or open the confirmation to remove it."]
 ];
 const timelineColumns=group=>entryColumns.filter(([label])=>group!=="remittances"||label!=="Coverage");
-const normalizeSearch=value=>value.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase();
 function mountEntrySearch(toolbar){
- const input=$("entry-search");
- const clear=$("clear-entry-search");
- const feedback=$("entry-search-results");
- const rows=[...toolbar.parentElement.querySelectorAll("[data-search-text]")];
- const searchable=rows.map(row=>[row,normalizeSearch(row.dataset.searchText)]);
- const todayDividers=toolbar.parentElement.querySelectorAll("[data-today-divider]");
- const filter=()=>{
+ const input=$("entry-search"), clear=$("clear-entry-search"), feedback=$("entry-search-results"), filtersButton=$("entry-filters"), sortControl=$("entry-sort");
+ const panel=toolbar.parentElement;
+ const groups=[...panel.querySelectorAll(".entry-group[data-entry-group]")];
+ const rows=[...panel.querySelectorAll(".timeline-row[data-view-key]")];
+ const metadata=new Map(rows.map(row=>{
+  const view=tableMetadata.get(row.dataset.viewKey);
+  if(!view)throw Error("Missing table view metadata");
+  const labels=[...row.querySelectorAll('[data-field="status"] .entry-status')].map(pill=>pill.textContent.trim());
+  view.search+=" "+[...(view.payments??[view.payment]),...labels,row.dataset.searchText].join(" ");
+  if(labels.length)view.statuses=[...new Set(labels.map(label=>label==="Cleared"?"Cleared":label==="Past due"?"Past due":"Pending"))];
+  if(row.querySelector('.is-projected-coverage'))view.attention=[...view.attention,"Projected COP coverage"];
+  return [row,view];
+ }));
+ let announcementTimer;
+ const chips=()=>{
+  const values=Object.entries(tableFilters).flatMap(([field,value])=>Array.isArray(value)?value.map(label=>[field,label,label]):value&&value!=="all"?[[field,String(value),field==="scope"?({usd:"USD",cop:"COP",remittances:"Remittances"}[value]):field==="from"?"From "+value:field==="through"?"Through "+value:"No date"]]:[]);
+  $("active-entry-filters").innerHTML=values.map(([field,value,label])=>'<button class="filter-chip" type="button" data-remove-entry-filter="'+field+':'+encodeURIComponent(value)+'" aria-label="Remove filter: '+esc(label)+'">'+esc(label)+'<span aria-hidden="true">×</span></button>').join("")+
+   (values.length?'<button type="button" class="tertiary ledger-quiet" data-clear-filters>Clear filters</button>':"");
+  filtersButton.textContent="Filters"+(values.length?" ("+values.length+")":"");
+ };
+ const apply=()=>{
   entryQuery=input.value;
-  const terms=normalizeSearch(entryQuery).trim().split(/\s+/).filter(Boolean);
-  let matches=0;
-  const lastDayByTable=new Map();
-  for(const [row,text] of searchable){
-   row.hidden=!terms.every(term=>text.includes(term));
-   if(!row.hidden){
-    matches++;
-    if(row.dataset.agendaDate!==undefined){
-     const table=row.closest("tbody");
-     const day=row.dataset.agendaDate;
-     row.toggleAttribute("data-agenda-start",lastDayByTable.get(table)!==day);
-     lastDayByTable.set(table,day);
+  const active=Boolean(entryQuery.trim()||filterCount(tableFilters));
+  let matched=0;
+  for(const group of groups){
+   group.hidden=tableFilters.scope!=="all"&&group.dataset.entryGroup!==tableFilters.scope;
+   const groupRows=rows.filter(row=>row.closest('.entry-group')===group);
+   const views=groupRows.map(row=>metadata.get(row));
+   const result=tableView(views,{query:entryQuery,filters:tableFilters,sort:tableSort});
+   const visible=new Set(result.rows);
+   for(const row of groupRows)row.hidden=!visible.has(metadata.get(row));
+   matched+=result.rows.length;
+   const tbody=group.querySelector('.entries-table tbody');
+   if(tbody){
+    const rowByView=new Map(groupRows.map(row=>[metadata.get(row),row]));
+    const ordered=result.rows.map(view=>rowByView.get(view));
+    tbody.append(...ordered,...groupRows.filter(row=>row.hidden));
+    let lastDate;
+    for(const row of ordered){row.toggleAttribute('data-agenda-start',lastDate!==row.dataset.agendaDate);lastDate=row.dataset.agendaDate;}
+    const divider=group.querySelector('[data-today-divider]');
+    if(divider){
+     const todayRow=ordered.find(row=>row.hasAttribute('data-today'));
+     const anchor='today-'+group.dataset.entryGroup;
+     const previous=$(anchor);if(previous)previous.removeAttribute('id');
+     divider.hidden=active||tableSort!=="date-asc"||Boolean(todayRow);
+     const firstUpcoming=ordered.find(row=>metadata.get(row).date>=localDay());
+     tbody.insertBefore(divider,firstUpcoming??null);
+     (todayRow??divider).id=anchor;
     }
    }
-  }
-  for(const divider of todayDividers){
-   const group=divider.closest(".entry-group");
-   const anchor="today-"+group.dataset.entryGroup;
-   const firstToday=group.querySelector(".timeline-row[data-today]:not([hidden])");
-   const previous=$(anchor);
-   if(previous)previous.removeAttribute("id");
-   divider.hidden=Boolean(firstToday);
-   (firstToday??divider).id=anchor;
+   const empty=group.querySelector('[data-table-empty]');
+   const frame=group.querySelector('.sticky-table-frame');
+   if(frame)frame.hidden=!result.rows.length;
+   empty.hidden=Boolean(result.rows.length);
+   const sectionName={usd:'USD',cop:'COP',remittances:'remittance'}[group.dataset.entryGroup];
+   const message=result.empty==='empty'?'No '+sectionName+' transactions yet.':result.empty==='search-and-filters'?'No transactions match your search and filters.':result.empty==='search'?'No transactions match “'+entryQuery.trim()+'”.':'No transactions match these filters.';
+   empty.innerHTML='<strong>'+esc(message)+'</strong><p class="muted">'+(result.empty==='empty'?'Add an entry to start this section.':'Try a broader search or remove a filter. Your saved transactions are unchanged.')+'</p><div class="actions">'+
+    (result.empty==='empty'?(group.dataset.entryGroup==='remittances'?'<button type="button" class="secondary" data-plan-remittance>Plan remittance</button>':button('Add expense','add:expense','secondary')+button('Add income','add:income','tertiary ledger-quiet')):
+     (entryQuery.trim()?'<button type="button" class="tertiary ledger-quiet" data-clear-search>Clear search</button>':'')+
+     (filterCount(tableFilters)?'<button type="button" class="tertiary ledger-quiet" data-clear-filters>Clear filters</button>':'')+
+     (entryQuery.trim()&&filterCount(tableFilters)?'<button type="button" class="tertiary ledger-quiet" data-reset-entry-view>Reset view</button>':''))+'</div>';
   }
   clear.hidden=!input.value;
-  feedback.textContent=terms.length?
-   (matches?matches+" of "+rows.length+" entries shown.":"No matching entries. Try another search.")+
-   " Balances and totals are for the full month.":"";
+  $("entry-sort-hint").hidden=tableSort==="date-asc";
+  sortControl.value=tableSort;
+  chips();
+  try{sessionStorage.setItem(tableViewKey,JSON.stringify({query:entryQuery,filters:tableFilters,sort:tableSort,month}));}catch{}
+  clearTimeout(announcementTimer);
+  announcementTimer=setTimeout(()=>{feedback.textContent=matched+" of "+rows.length+" displayed rows shown. Balances and totals cover the full month.";},180);
+  for(const table of panel.querySelectorAll('.entries-table'))if(!table.closest('.sticky-table-frame').hidden)syncStickyHeader(table);
  };
- const reset=()=>{
-  input.value="";
-  filter();
-  input.focus();
+ const resetSearch=()=>{input.value="";apply();input.focus();};
+ input.addEventListener('input',apply);
+ input.addEventListener('keydown',event=>{if(event.key==='Escape'&&input.value){event.preventDefault();resetSearch();}});
+ clear.addEventListener('click',resetSearch);
+ sortControl.addEventListener('change',()=>{tableSort=sortControl.value;apply();});
+ const filterFields={types:["Income","Expense","Remittance","Card repayment"],statuses:["Pending","Cleared","Past due"],payments:[...new Set([...metadata.values()].flatMap(row=>row.payments??[row.payment]))].sort(),attention:["Cash shortfall","Missing date","Missing amount","Projected COP coverage"]};
+ const titles={types:'Type',statuses:'Status',payments:'Payment method',attention:'Needs attention'};
+ filtersButton.onclick=()=>{
+  const checkboxes=Object.entries(filterFields).map(([field,values])=>'<fieldset><legend>'+titles[field]+'</legend><div class="filter-options">'+values.map(value=>'<label><input type="checkbox" name="'+field+'" value="'+esc(value)+'"'+(tableFilters[field].includes(value)?' checked':'')+'>'+esc(value)+'</label>').join('')+'</div></fieldset>').join('');
+  const end=month+'-'+new Date(+month.slice(0,4),+month.slice(5),0).getDate();
+  form('Filter transactions','<div class="entry-filter-fields">'+'<label>Section<select name="scope">'+Object.entries({all:'All sections',usd:'USD',cop:'COP',remittances:'Remittances'}).map(([value,label])=>'<option value="'+value+'"'+(value===tableFilters.scope?' selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
+   '<fieldset><legend>Transaction date</legend><div class="fields">'+inputField('From','from',tableFilters.from,'date','min="'+month+'-01" max="'+end+'"')+inputField('Through','through',tableFilters.through,'date','min="'+month+'-01" max="'+end+'"')+'</div><label class="filter-no-date"><input type="checkbox" name="undated"'+(tableFilters.undated?' checked':'')+'>No date'+(tableFilters.from||tableFilters.through?' (include alongside date range)':'')+'</label></fieldset>'+checkboxes+'</div><button type="button" class="tertiary ledger-quiet" data-reset-filter-form>Reset filters</button>',data=>{
+    if(data.get('from')&&data.get('through')&&data.get('from')>data.get('through'))throw Error('The From date must be on or before the Through date.');
+    tableFilters={scope:data.get('scope'),from:data.get('from'),through:data.get('through'),undated:data.has('undated'),...Object.fromEntries(Object.keys(filterFields).map(field=>[field,data.getAll(field)]))};
+    apply();queueMicrotask(()=>filtersButton.focus());return false;
+   },'Apply filters');
+  const dialog=$('dialog');
+  dialog.querySelector('.dialog-actions').prepend(dialog.querySelector('[data-reset-filter-form]'));
+  dialog.querySelector('[data-reset-filter-form]').onclick=()=>{
+   dialog.querySelectorAll('.entry-filter-fields input').forEach(field=>{if(field.type==='checkbox')field.checked=false;else{field.value='';field.dispatchEvent(new Event('change',{bubbles:true}));}});
+   dialog.querySelector('[name="scope"]').value='all';
+  };
  };
- input.addEventListener("input",filter);
- input.addEventListener("keydown",event=>{
-  if(event.key==="Escape"&&input.value){event.preventDefault();reset();}
+ toolbar.parentElement.addEventListener('click',event=>{
+  const button=event.target.closest('button');if(!button)return;
+  if(button.hasAttribute('data-clear-search'))resetSearch();
+  if(button.hasAttribute('data-clear-filters')){tableFilters=emptyFilters();apply();filtersButton.focus();}
+  if(button.hasAttribute('data-reset-sort')){tableSort='date-asc';apply();sortControl.focus();}
+  if(button.hasAttribute('data-reset-entry-view')){tableFilters=emptyFilters();tableSort='date-asc';resetSearch();}
+  if(button.dataset.removeEntryFilter){
+   const [field,encoded]=button.dataset.removeEntryFilter.split(':');const value=decodeURIComponent(encoded);
+   if(Array.isArray(tableFilters[field]))tableFilters[field]=tableFilters[field].filter(item=>item!==value);
+   else tableFilters[field]=field==='scope'?'all':field==='undated'?false:'';
+   apply();filtersButton.focus();
+  }
  });
- clear.addEventListener("click",reset);
- filter();
+ apply();
 }
-function timelineRow(cells,group,searchTerms,isToday,agenda){
+const inputField=(...args)=>input(...args);
+function timelineRow(cells,group,searchTerms,isToday,agenda,view){
+ const key=String(++viewSequence);
+ if(view)tableMetadata.set(key,{...view,group,amounts:[view.amount,...view.amounts],order:viewSequence});
  const agendaAttributes=agenda?' data-agenda-date="'+esc(agenda.date)+'" data-entry-row="'+esc(agenda.id)+'"'+(agenda.receipt?' data-cop-receipt':''):"";
- return '<tr class="timeline-row" role="row" tabindex="-1"'+agendaAttributes+' data-search-text="'+esc(searchTerms.filter(Boolean).join(" "))+'"'+(isToday?" data-today":"")+'>'+cells.map((content,index)=>{
+ return '<tr class="timeline-row" role="row" tabindex="-1" data-view-key="'+key+'"'+agendaAttributes+' data-search-text="'+esc(searchTerms.filter(Boolean).join(" "))+'"'+(isToday?" data-today":"")+'>'+cells.map((content,index)=>{
   const label=timelineColumns(group)[index][0];
   const attention=label==="Coverage"&&agenda?.coverageNeedsAttention?' data-coverage-attention':"";
   if(label==="Actions"&&agenda&&!agenda.receipt){
@@ -999,12 +1080,31 @@ function monthExpenseTotals(summary){
   table(["Currency","Planned","Cleared"],rows,"expense-totals-table","Monthly expense totals")+'</div>';
 }
 function entries(m,allReports){
+ tableMetadata.clear();
+ viewSequence=0;
  const closed=Boolean(m.closed);
  const months=keys();
  const previousMonth=months[months.indexOf(month)-1];
  const provisional=Boolean(previousMonth&&!state.months[previousMonth].closed);
  const current=allReports[month];
  const forecasts=Object.fromEntries(currencies.map(c=>[c,entryForecast(current[c],c)]));
+ const viewFor=(r,cc,event,extra={})=>{
+  const date=event?.date??r.due??"";
+  const amount=event?event.amount:r.actual??r.plan;
+  const actual=event?.actual??(r.actual!==null);
+  const type=event?.type==="card-payment"?"Card repayment":event?.fee?"Expense":r.kind==="transfer"?"Remittance":r.kind==="income"?"Income":"Expense";
+  const rowId=event?.rowId??r.id;
+  const point=event?forecasts[cc].movementBalances.get(event):forecasts[cc].balances.get(rowId);
+  const attention=[];
+  if(point?.value<0)attention.push("Cash shortfall");
+  if(!date)attention.push("Missing date");
+  if(amount===null||amount===undefined)attention.push("Missing amount");
+  const status=actual?"Cleared":entryStatus(null,"",type==="Income"?"":date,amount,localDay(),closed);
+  return {name:event?.name||r.name,date,amount:amount??null,amounts:[amount,r.fee,r.received],type,
+   status,statuses:[status],payment:type==="Card repayment"?"Cash":r.kind==="transfer"?"Cash":r.cardPlan?.name||"Cash",
+   payments:type==="Card repayment"?["Cash"]:r.cardPlan?[r.cardPlan.name,...(event?.delta<0?["Cash"]:[])]:["Cash"],attention,
+   search:[r.name,event?.name,r.category,r.memo,r.note,r.provider,r.recipient,cc,date,date?paydayLabel(date):"",incomePerson(r),streamName(incomeSource(r)),r.cardPlan?.name,type].filter(Boolean).join(" "),...extra};
+ };
  const postedBalances=Object.fromEntries(currencies.map(c=>[c,new Map()]));
  for(const c of currencies){
   for(const day of current[c].timeline)for(const item of day.items)if(item.actual){
@@ -1052,7 +1152,7 @@ function entries(m,allReports){
   const warning=posted?"":shortfall(r,cc);
   const actionLabel=r.cardPlan?"Change card":!posted&&value<0&&outgoing?.amount>0?"Use card":"Edit payment";
   const edit=editable(r)&&canCorrectCoverage(r)?
-   button(actionLabel,"cover-card:"+r.id,"tertiary ledger-quiet"):"";
+   (actionLabel==="Use card"?button(actionLabel,"cover-card:"+r.id,"tertiary ledger-quiet"):contextualIcon("cover-card:"+r.id,actionLabel,r.name,r.cardPlan?"card":"payment")):"";
   if(r.cardPlan){
    const card=r.cardPlan;
    const charge=Math.min(card.charge,outgoing?.amount??card.charge);
@@ -1089,8 +1189,8 @@ function entries(m,allReports){
  const noteCell=r=>{
   const content=r.memo?renderEntryNote(r.memo):"Add note";
   if(!editable(r))return r.memo?'<div class="entry-note-text">'+content+'</div>':"—";
-  return '<button type="button" class="entry-note-button tertiary '+(r.memo?"inline-cell":"ledger-quiet")+'" data-action="note:'+esc(r.id)+
-   '" aria-label="'+esc((r.memo?"Edit":"Add")+" note for "+r.name)+'">'+content+'</button>';
+  return '<div class="note-control">'+(r.memo?'<div class="entry-note-text">'+content+'</div>':"")+
+   contextualIcon("note:"+r.id,r.memo?"Edit note":"Add note",r.name,"note")+'</div>';
  };
  const statusActions=(badge,clear)=>'<div class="status-actions">'+badge+(clear||"")+'</div>';
  const renderRow=({row:r,sourceMonth,movements})=>{
@@ -1136,7 +1236,7 @@ function entries(m,allReports){
     rowActions(editIcon(r)+removeIcon(r)):""
   ],tx?"remittances":cc.toLowerCase(),[r.name,r.category,r.provider,cc,tx?"remittance":r.kind,
    income?incomePerson(r):"",income?streamName(incomeSource(r)):""],date===today,
-   !tx?{date,id:r.id,coverageNeedsAttention}:undefined);
+   !tx?{date,id:r.id,coverageNeedsAttention}:undefined,viewFor(r,cc,outgoing??fee??incoming));
  };
  const headers=group=>timelineColumns(group).map(([label,description])=>'<span class="entry-column-heading" data-column="'+label.toLowerCase().replace(" ","-")+'">'+label+
   entryHelp(label,label==="Cash left"&&closed?"This month is closed. Cash left shows the balance after each posted payment.":description)+'</span>');
@@ -1249,7 +1349,7 @@ function entries(m,allReports){
    '<a href="#expenses-remittances">'+label+'</a>',
    movement("remittance",label,true),arrival,tone(cash(event.amount,"COP"),"remittance"),
    "—","—","—","—","—"
-  ],"cop",[r.name,label,"remittance","COP"],date===today,{date,id:r.id,receipt:true});
+  ],"cop",[r.name,label,"remittance","COP"],date===today,{date,id:r.id,receipt:true},viewFor(r,"COP",event));
  };
  const renderUsdTransfer=(r,event)=>{
   const kind=event.fee?"Transfer fee":"USD sent";
@@ -1265,7 +1365,7 @@ function entries(m,allReports){
    status(event.actual?event.amount:null,event.actual?date:"",date,event.amount),
    cashLeft(r.id,"USD",event.actual,point),"—","—",
    !closed&&!event.actual&&!event.fee?planRemittance(r):'<a class="transfer-row-action" href="#expenses-remittances">View remittances</a>'
-  ],"usd",[r.name,label,"remittance","USD"],date===today,{date,id:r.id});
+  ],"usd",[r.name,label,"remittance","USD"],date===today,{date,id:r.id},viewFor(r,"USD",event));
  };
  const excludedUsdTransfer=r=>timelineRow([
   '<div class="transfer-item"><strong>'+esc(r.name)+'</strong>'+
@@ -1274,7 +1374,7 @@ function entries(m,allReports){
   scheduleCell(r,r.due,false,"",true),tone(cash(confirmedPlan(r)?0:r.plan,"USD"),"remittance")+transferEstimate(r),
   '<span class="entry-status is-pending">'+(confirmedPlan(r)?"Plan saved":"Scheduled")+'</span>',"—","—","—",
   closed?'<a class="transfer-row-action" href="#expenses-remittances">View remittances</a>':planRemittance(r)
- ],"usd",[r.name,"remittance","outside forecast"],r.due===today,{date:r.due,id:r.id});
+ ],"usd",[r.name,"remittance","outside forecast"],r.due===today,{date:r.due,id:r.id},viewFor(r,"USD",null,{amount:confirmedPlan(r)?0:r.plan}));
  const excludedTransfer=r=>{
   const saved=confirmedPlan(r);
   const clear=saved?null:clearAction(r,"USD");
@@ -1288,7 +1388,7 @@ function entries(m,allReports){
    '<div class="cleared-stack">'+statusActions(saved?coverageCue(r,true):'<span class="entry-status is-pending">Scheduled</span>',clear)+'</div>',
    "—",noteCell(r),
    closed?"":rowActions(planRemittance(r)+editIcon(r))
-  ],"remittances",[r.name,"remittance","outside forecast"],r.due===today);
+  ],"remittances",[r.name,"remittance","outside forecast"],r.due===today,undefined,viewFor(r,"USD",null,{amount:saved?0:r.plan}));
  };
  const skippedTransfer=r=>timelineRow([
   "<strong>"+esc(r.name)+"</strong>",
@@ -1298,7 +1398,7 @@ function entries(m,allReports){
   '<span class="entry-status is-pending">Skipped</span>',
   "—","—",
   closed?"":button("Restore transfer","restore-transfer:"+r.id,"tertiary contextual-outline")
- ],"remittances",[r.name,"remittance","skipped"]);
+ ],"remittances",[r.name,"remittance","skipped"],false,undefined,viewFor(r,"USD",null,{amount:null,status:"Pending"}));
  const renderCardPayment=(id,payment,cc)=>{
   const source=records.get(id.slice(0,-5));
   return timelineRow([
@@ -1308,17 +1408,17 @@ function entries(m,allReports){
    cashLeft(id,cc,payment.actual),
    '<div class="payment-plan"><div class="cell-status-action">'+(payment.actual?'<span class="muted">Paid from cash</span>':shortfall({id},cc)||'<span class="muted">From cash</span>')+
    (!closed&&!payment.actual?button("Record payment","record-card:"+source.row.id,"tertiary ledger-quiet"):"")+'</div></div>',"—",""
-  ],cc.toLowerCase(),[source.row.cardPlan.name,"card payment",source.row.name,cc],payment.date===today,{date:payment.date,id,coverageNeedsAttention:!closed&&!payment.actual});
+  ],cc.toLowerCase(),[source.row.cardPlan.name,"card payment",source.row.name,cc],payment.date===today,{date:payment.date,id,coverageNeedsAttention:!closed&&!payment.actual},viewFor(source.row,cc,payment));
  };
  return '<a href="#cash-flow-timeline" class="mobile-timeline-jump">Jump to cash flow</a><div class="entries-layout"><section class="expenses-panel" id="cash-flow-timeline" aria-labelledby="cash-flow-heading" tabindex="-1" data-density="'+tableDensity.toLowerCase()+'"><div class="expenses-toolbar" id="expenses-toolbar"><div class="expenses-toolbar-box"><div class="split-head"><h2 id="cash-flow-heading">Cash flow timeline</h2><div class="actions" role="group" aria-label="Cash flow actions">'+
  (m.closed?"":button(plus+"Add expense","add:expense","primary")+'<button type="button" class="secondary" data-plan-remittance>Plan remittance</button>')+'</div>'+incomeToggle+'</div>'+
  '<div class="timeline-filter-row" role="group" aria-label="Timeline search and display options"><div class="entry-search" role="search" aria-label="Search this month’s entries"><div class="entry-search-field">'+
  '<svg viewBox="0 0 20 20" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5"/><path d="m12 12 4 4" stroke-linecap="round"/></svg>'+
- '<input type="search" id="entry-search" aria-label="Search this month’s entries" placeholder="Search income and expenses" value="'+esc(entryQuery)+'">'+
+ '<input type="search" id="entry-search" aria-label="Search this month’s entries" placeholder="Search transactions, notes or amounts" value="'+esc(entryQuery)+'">'+
  '<button class="tertiary" type="button" id="clear-entry-search" aria-label="Clear search" hidden>Clear</button></div>'+
  '<p id="entry-search-results" class="muted" role="status"></p></div>'+
- '<label class="density-control">Density <select id="table-density">'+options(densities,tableDensity)+'</select></label></div>'+
- '<div class="timeline-controls"><nav class="entry-jump-links" aria-label="Jump to timeline section"><span>Jump to</span>'+currencyJump("USD","United States")+currencyJump("COP","Colombia")+
+ '<button type="button" class="secondary" id="entry-filters" aria-haspopup="dialog">Filters</button><label class="entry-sort-control">Sort <select id="entry-sort">'+Object.entries(sortOptions).map(([value,label])=>'<option value="'+value+'"'+(value===tableSort?' selected':'')+'>'+label+'</option>').join('')+'</select></label><label class="density-control">Density <select id="table-density">'+options(densities,tableDensity)+'</select></label></div>'+
+ '<div id="active-entry-filters" class="active-entry-filters" aria-label="Active filters"></div><p id="entry-sort-hint" class="muted" hidden>Cash left follows date order. <button type="button" class="tertiary ledger-quiet" data-reset-sort>Restore date order</button></p><div class="timeline-controls"><nav class="entry-jump-links" aria-label="Jump to timeline section"><span>Jump to</span>'+currencyJump("USD","United States")+currencyJump("COP","Colombia")+
  '<a href="#expenses-remittances" aria-label="Jump to remittances"><span aria-hidden="true">'+movement("remittance","",true)+'</span><span class="entry-jump-detail">Remittances</span></a></nav>'+
  '<div class="movement-legend" role="group" aria-label="Entry type legend">'+movement("income","Income",false)+movement("expense","Expense",false)+movement("remittance","Remittance",false)+'</div></div></div></div>'+
  groups.map(([group,title,include])=>{
@@ -1357,7 +1457,7 @@ function entries(m,allReports){
   (group==="cop"&&rows&&!closed?'<p class="muted cop-expense-reference" id="cop-expense-reference"></p>':"")+
    (group==="remittances"&&!m.closed?plannerMarkup(projection,expenseDefault):"")+
    (rows||forecasts[cc]?table(headers(group),rows||'<tr><td colspan="9">No entries in this currency.</td></tr>',
-    "entries-table",tableLabel,entrySubtotal(group,entries,current[cc],closed)):'<p class="muted">No entries in this group.</p>')+'</div>';
+    "entries-table",tableLabel,entrySubtotal(group,entries,current[cc],closed)):'<p class="muted">No entries in this group.</p>')+'<div class="table-empty-state" data-table-empty hidden></div><p class="full-month-label muted">Totals cover the full month.</p></div>';
  }).join("")+monthExpenseTotals(allReports[month])+'</section>'+income+'</div>';
 }
 function editStream(trigger){
@@ -2086,7 +2186,8 @@ document.addEventListener("click",e=>{
  if(overviewLink&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey){
   e.preventDefault();
   tab="Entries";
-  if(overviewLink.dataset.overviewRow)entryQuery="";
+  const clearedView=overviewLink.dataset.overviewRow&&(entryQuery||filterCount(tableFilters)||tableSort!=="date-asc");
+  if(overviewLink.dataset.overviewRow){entryQuery="";tableFilters=emptyFilters();tableSort="date-asc";}
   history.replaceState(null,"",location.pathname+location.search+overviewLink.hash);
   render();
   const section=$(overviewLink.hash.slice(1))?.closest(".entry-group");
@@ -2095,6 +2196,7 @@ document.addEventListener("click",e=>{
   const target=entry||$(overviewLink.hash.slice(1))||$("cash-flow-timeline");
   target?.focus({preventScroll:true});
   target?.scrollIntoView(entry?{block:"center",inline:"nearest"}:undefined);
+  if(clearedView)notify("Transaction revealed","Search, filters and sorting were reset to show the source entry.","success");
   if(overviewLink.hasAttribute("data-review-plan"))document.querySelector("[data-open-planner]")?.click();
   return;
  }
@@ -2120,6 +2222,10 @@ document.addEventListener("click",e=>{
  }
  const todayJump=e.target.closest("[data-jump-today]");
  if(todayJump&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&!e.defaultPrevented){
+  if(entryQuery||filterCount(tableFilters)||tableSort!=="date-asc"){
+   entryQuery="";tableFilters=emptyFilters();tableSort="date-asc";render();
+   notify("Today revealed","Search, filters and sorting were reset to show today in date order.","success");
+  }
   const target=$(todayJump.hash.slice(1));
   if(target){
    e.preventDefault();
@@ -2130,7 +2236,14 @@ document.addEventListener("click",e=>{
  }
  const jump=e.target.closest(".entry-jump-links a, .mobile-timeline-jump, .timeline-row a[href=\"#expenses-remittances\"]");
  if(jump){
+  const destination=jump.hash.slice(1).replace("expenses-","");
+  const reveal=!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey&&tableFilters.scope!=="all"&&tableFilters.scope!==destination;
+  if(reveal&&["usd","cop","remittances"].includes(destination)){
+   e.preventDefault();tableFilters.scope=destination;render();
+   notify("Section revealed","The section filter changed. Other filters remain active.","success");
+  }
   const heading=$(jump.hash.slice(1));
+  if(reveal)heading?.scrollIntoView({block:"start"});
   if(heading&&e.detail===0&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&!e.altKey)heading.focus({preventScroll:true});
   return;
  }
@@ -2145,7 +2258,9 @@ document.addEventListener("click",e=>{
  }
  if(b.dataset.month){
   const step=b.dataset.step;
+  const resetDates=Boolean(tableFilters.from||tableFilters.through||tableFilters.undated);
   month=b.dataset.month;selected=[];render();
+  if(resetDates)notify("Date filters reset","The date criteria were cleared for the selected month. Other filters remain active.","success");
   const target=step?$("months").querySelector('[data-step="'+step+'"]:not(:disabled)'):null;
   (target??$("month-picker-trigger"))?.focus({preventScroll:true});
  }
@@ -2281,6 +2396,7 @@ document.addEventListener("keydown",e=>{
 addEventListener("resize",()=>{if(helpAnchor)positionEntryHelp();});
 addEventListener("scroll",()=>{if(helpAnchor)positionEntryHelp();},true);
 
+mountActionTooltips();
 if(shortfallDemo){
  $("shortfall-demo").hidden=false;
  action("sample");
