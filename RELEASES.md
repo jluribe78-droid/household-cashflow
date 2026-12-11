@@ -1,5 +1,13 @@
 # Releases
 
+## v1.2.0 · December 11, 2026
+
+Table filtering, stable numeric/date/name/status sorting, active-filter chips and separate no-results recovery states are live. Search supports notes, payment methods, dates, accents and formatted numeric amounts. Cash left and month totals continue to use the complete chronological ledger. Temporary view preferences stay in the current browser tab; they do not sync into the budget.
+
+Status pills share Pending’s typography and roomier, consistent padding. Payment, card and note actions use compact desktop icons with hover/focus tooltips; touch layouts retain text labels. Clear, Use card and transfer planning retain explicit labels. Existing edit/remove icons use the same tooltip behavior.
+
+Filters use a shared desktop dialog and a mobile sheet with Reset, Cancel and Apply controls. Source transaction links and Today reveal their target by clearing relevant view constraints with an announcement. No backup schema or financial calculation changes.
+
 ## v1.1.1 · December 11, 2026
 
 Explain cash left now works with the live ledger in Overview → Needs review. Each cash outflow that creates or deepens a negative balance has an expandable explanation with the prior balance, exact ledger cash movement, resulting balance, and linked chronological transaction trail. Transfer fees and card repayments use the same ledger rules as Cash left. Unknown inputs are identified; no external AI service receives financial data. Three shortfalls are shown initially, with remaining cases expandable and audit trails loaded on demand.
