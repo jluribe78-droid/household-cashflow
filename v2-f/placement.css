@@ -1547,3 +1547,44 @@ tr.navigation-arrival > td { background-color: #edf4ff !important; }
  .timeline-query-controls #entry-sort { min-inline-size: 0; inline-size: 100%; }
  .income-calendar .calendar-paydays a.nav-shortcut { gap: 8px; padding-inline: 8px; }
 }
+
+/* Responsive shortcuts must not inherit display from their shared visual treatment. */
+a.mobile-timeline-jump.nav-shortcut { display: none; }
+@media (max-width: 640px), (max-width: 960px) and (pointer: coarse) {
+ a.mobile-timeline-jump.nav-shortcut { display: inline-flex; }
+}
+#household-income-toggle { inline-size: 44px; block-size: 44px; padding: 0; }
+/* The help rail sits after the numeric text edge, rather than shifting its alignment. */
+:is(.entries-table, .sticky-table-head) .entry-column-heading { position: relative; }
+@media (min-width: 641px) and (pointer: fine), (min-width: 961px) {
+ .expenses-panel .entries-table.entries-table thead th:has([data-column="amount"],[data-column="status"],[data-column="cash-left"],[data-column="actions"]),
+ .expenses-panel .entries-table.entries-table .timeline-row > :is([data-field="amount"],[data-field="status"],[data-field="cash-left"],[data-field="actions"]) { padding-inline-end: 44px; }
+ :is(.entries-table, .sticky-table-head) .entry-column-heading:is([data-column="amount"],[data-column="status"],[data-column="cash-left"],[data-column="actions"]) .entry-help {
+  position: absolute; inset-inline-start: calc(100% + 8px); inset-block-start: 50%; transform: translateY(-50%);
+  display: inline-flex; align-items: center; justify-content: center; inline-size: 20px; min-inline-size: 20px; block-size: 24px; padding: 0;
+ }
+}
+/* Text and glyphs share the first line's optical center, including wrapped card names. */
+.expenses-panel .entries-table .cell-status-action { --coverage-action-size: 36px; --coverage-label-line: 20px; align-items: flex-start; min-block-size: var(--coverage-action-size); }
+.expenses-panel .entries-table .cell-status-action > :is(span, strong):not(.funding-needed) {
+ line-height: var(--coverage-label-line); padding-block-start: calc((var(--coverage-action-size) - var(--coverage-label-line)) / 2);
+}
+.expenses-panel .entries-table .cell-status-action > .funding-needed { margin-block-start: calc((var(--coverage-action-size) - 28px) / 2); }
+.expenses-panel .entries-table .cell-status-action > button.contextual-icon { min-block-size: var(--coverage-action-size); margin: 0; }
+@media (max-width: 640px), (max-width: 960px) and (pointer: coarse) {
+ .expenses-panel .entries-table .cell-status-action { --coverage-action-size: 44px; }
+}
+/* Keep ledger row rules and table framing; use space around section headings. */
+.expenses-panel .entry-group-heading { border-block-end: 0; margin-block-end: 12px; }
+.expenses-panel .entry-group + .entry-group { border-block-start: 0; padding-block-start: 0; margin-block-start: 32px; }
+.expenses-toolbar-box .timeline-controls { border-block-start: 0; padding-block-start: 8px; }
+.expenses-panel .entry-group-heading + .cop-expense-reference { margin-block: 0 16px; }
+@media (min-width: 641px) and (pointer: fine), (min-width: 961px) {
+ .expenses-panel .entries-table.entries-table tfoot [data-field] { padding-inline-end: 44px; }
+}
+.expenses-panel .entries-table .cell-status-action:has(> strong) { flex-wrap: nowrap; }
+.expenses-panel .entries-table .cell-status-action > strong { flex: 0 1 auto; }
+
+@media (min-width: 641px) and (pointer: fine), (min-width: 961px) {
+ .expenses-panel .entries-table.entries-table td[data-field="status"] { min-inline-size: 14rem; }
+}

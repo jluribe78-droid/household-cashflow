@@ -3,7 +3,7 @@ import { restoreBudget as restore } from "./debt-model.mjs";
 import { createDebtTracker } from "./debt-ui.mjs";
 import { positionTooltip } from "./tooltip-placement.mjs";
 import { emptyFilters, filterCount, sortOptions, tableView } from "./table-view.mjs";
-import { contextualIcon, dismissActionTooltip, mountActionTooltips } from "./action-controls.mjs";
+import { contextualIcon, dismissActionTooltip, mountActionTooltips } from "./action-controls.mjs?release=1.4.1";
 import { cashShortfalls } from "./cash-explanation.mjs";
 import { enhanceDateFields } from "./date-picker.mjs";
 import { calendarWeeks, entryStatus } from "../v2-d/month-calendar.mjs";
@@ -641,6 +641,9 @@ function positionIncomePanel(){
  control.setAttribute("aria-label",label);
  control.title=label;
  $("household-income-toggle").setAttribute("aria-expanded",String(incomeExpanded||previewing));
+ const toggleLabel=previewing?"Pin Household income":"Show Household income";
+ $("household-income-toggle").setAttribute("aria-label",toggleLabel);
+ $("household-income-toggle").dataset.actionTip=toggleLabel;
  panel.hidden=!incomeExpanded&&!previewing;
 }
 const reduceIncomeMotion=matchMedia("(prefers-reduced-motion: reduce)");
@@ -1045,7 +1048,7 @@ function copExpenseSubtotal(period,closed){
 }
 function entrySubtotal(group,rows,figures,closed){
  const line=(label,amount,currency,missing=0,estimate="")=>'<tr role="row"><th role="rowheader" scope="row" colspan="3">'+label+
-  '</th><td role="cell">'+cash(amount,currency)+(missing?'<small>'+missing+' '+(missing===1?"amount":"amounts")+' missing</small>':"")+
+  '</th><td role="cell" data-field="amount">'+cash(amount,currency)+(missing?'<small>'+missing+' '+(missing===1?"amount":"amounts")+' missing</small>':"")+
   estimate+'</td><td role="cell" colspan="'+(group==="remittances"?4:5)+'"></td></tr>';
  const sumsFor=(currency,predicate)=>{
   const movements=rows.flatMap(row=>row.movements[currency]??[]).filter(predicate);
@@ -1069,7 +1072,7 @@ function entrySubtotal(group,rows,figures,closed){
   (figures.opening===null?"Opening balance missing":"Expected amounts missing"):
   figures.unscheduled?"Includes undated entries":"";
  const endingRow='<tr class="entries-closing" role="row"><th role="rowheader" scope="row" colspan="5">'+closingLabel+'</th>'+
-  '<td role="cell"><strong class="'+(closing<0?(closed?"posted-negative":"forecast-negative"):"")+'">'+
+  '<td role="cell" data-field="cash-left"><strong class="'+(closing<0?(closed?"posted-negative":"forecast-negative"):"")+'">'+
   (closing===null?"Unknown":cash(closing,currency))+'</strong>'+(detail?'<small>'+detail+'</small>':"")+
   '</td><td role="cell" colspan="3"></td></tr>';
  return line("Income subtotal",income,currency,incomeMissing)+line("Expense subtotal",expense,currency,expenseMissing,currency==="COP"?copEstimate(expense,"USD estimate for Colombia expense subtotal"):"")+endingRow;
@@ -1197,7 +1200,7 @@ function entries(m,allReports){
   const content=r.memo?renderEntryNote(r.memo):"Add note";
   if(!editable(r))return r.memo?'<div class="entry-note-text">'+content+'</div>':"—";
   return '<div class="note-control">'+(r.memo?'<div class="entry-note-text">'+content+'</div>':"")+
-   contextualIcon("note:"+r.id,r.memo?"Edit note":"Add note",r.name,"note")+'</div>';
+   contextualIcon("note:"+r.id,r.memo?"Edit note":"Add note",r.name,r.memo?"note-edit":"note")+'</div>';
  };
  const statusActions=(badge,clear)=>'<div class="status-actions">'+badge+(clear||"")+'</div>';
  const renderRow=({row:r,sourceMonth,movements})=>{
@@ -1245,7 +1248,7 @@ function entries(m,allReports){
    income?incomePerson(r):"",income?streamName(incomeSource(r)):""],date===today,
    !tx?{date,id:r.id,coverageNeedsAttention}:undefined,viewFor(r,cc,outgoing??fee??incoming));
  };
- const headers=group=>timelineColumns(group).map(([label,description])=>'<span class="entry-column-heading" data-column="'+label.toLowerCase().replace(" ","-")+'">'+label+
+ const headers=group=>timelineColumns(group).map(([label,description])=>'<span class="entry-column-heading" data-column="'+label.toLowerCase().replace(" ","-")+'"><span class="entry-column-label">'+label+'</span>'+
   entryHelp(label,label==="Cash left"&&closed?"This month is closed. Cash left shows the balance after each posted payment.":description)+'</span>');
  const incomeRow=({row:r})=>{
   const field=r.actual!==null?"actual":"plan";
@@ -1266,7 +1269,7 @@ function entries(m,allReports){
  const nextPayments=draftMonth(state,next).rows.filter(isIncome).sort(byPayday);
  const incomeIcon=collapse=>'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" stroke-linejoin="miter" aria-hidden="true"><path d="'+
   (collapse?"M2 6h13M2 12h11M2 18h13M22 8l-4 4 4 4":"M9 6h13M11 12h11M9 18h13M2 8l4 4-4 4")+'"/></svg>';
- const incomeToggle='<button type="button" id="household-income-toggle" class="tertiary" aria-expanded="false" aria-controls="household-income-panel" aria-label="Show Household income">'+incomeIcon(false)+'<span>Income</span></button>';
+ const incomeToggle='<button type="button" id="household-income-toggle" class="tertiary" aria-expanded="false" aria-controls="household-income-panel" aria-label="Show Household income" data-action-tip="Show Household income">'+incomeIcon(false)+'</button>';
  const plus='<span class="create-icon" aria-hidden="true">+</span> ';
  const incomeClose='<button type="button" id="household-income-close" class="tertiary" aria-label="Pin Household income">'+
   '<span class="income-pin-icon">'+incomeIcon(false)+'</span><span class="income-collapse-icon">'+incomeIcon(true)+'</span></button>';
