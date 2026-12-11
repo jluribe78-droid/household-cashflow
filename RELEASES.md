@@ -1,5 +1,11 @@
 # Releases
 
+## v1.3.0 · December 11, 2026
+
+Credit & debt adds manually maintained accounts, native USD/COP totals, minimum payments by payment currency, APR, optional credit limits and utilization, due dates, dated balance history and archive/restore. Debt snapshot imports preview changes and preserve newer manual updates. Account updates never duplicate cash-flow deductions. Debt accounts persist in existing private sync and full backups; old backups remain compatible.
+
+Header help icons now consistently follow labels and share tooltip placement with contextual actions. Edit payment and Use card have distinct icons. Timeline search has a bounded desktop width, with grouped filter and sort controls and responsive layouts.
+
 ## v1.2.0 · December 11, 2026
 
 Table filtering, stable numeric/date/name/status sorting, active-filter chips and separate no-results recovery states are live. Search supports notes, payment methods, dates, accents and formatted numeric amounts. Cash left and month totals continue to use the complete chronological ledger. Temporary view preferences stay in the current browser tab; they do not sync into the budget.

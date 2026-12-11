@@ -1,6 +1,6 @@
 # Household Cash Flow
 
-[Open Household Budget v1.2.0](https://jluribe78-droid.github.io/household-cashflow/v2-f/). Existing live budgets continue using the same browser storage and private sync service. The previous app URL forwards here. [Previous interface](https://jluribe78-droid.github.io/household-cashflow/v2-d/rollback.html).
+[Open Household Budget v1.3.0](https://jluribe78-droid.github.io/household-cashflow/v2-f/). Existing live budgets continue using the same browser storage and private sync service. The previous app URL forwards here. [Previous interface](https://jluribe78-droid.github.io/household-cashflow/v2-d/rollback.html).
 
 A static, browser-local app. Open it with a local static server (e.g. `python3 -m http.server 8000`), or put these files at the root of a GitHub repository and enable Pages from its branch root. There are no build steps, keys, external libraries, or live Google Sheet connection.
 
