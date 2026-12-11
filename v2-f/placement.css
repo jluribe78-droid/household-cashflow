@@ -1201,7 +1201,7 @@ button.ledger-quiet:is(:hover, :focus-visible) { background: var(--soft); }
   .expenses-panel .entries-table.entries-table .timeline-row > [data-field="actions"] { justify-content: flex-end; }
 }
 
-/* Align numeric header text with the figures; keep help on its leading side. */
+/* Keep numeric heading groups right aligned with consistent trailing help. */
 :is(.entries-table, .sticky-table-head) .entry-column-heading {
   display: inline-flex;
   inline-size: 100%;
@@ -1214,7 +1214,7 @@ button.ledger-quiet:is(:hover, :focus-visible) { background: var(--soft); }
 ) { justify-content: flex-end; }
 :is(.entries-table, .sticky-table-head) .entry-column-heading:is(
   [data-column="amount"], [data-column="status"], [data-column="cash-left"], [data-column="actions"]
-) .entry-help { order: -1; }
+) .entry-help { order: 0; }
 .entries-table .cash-left-value {
   justify-items: end;
   text-align: end;
