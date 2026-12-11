@@ -1,5 +1,9 @@
 # Releases
 
+## v1.3.1 · December 11, 2026
+
+Corrects an older numeric-header style override so every help icon follows its heading, including sticky table headers. Credit tracker and financial calculations are unchanged.
+
 ## v1.3.0 · December 11, 2026
 
 Credit & debt adds manually maintained accounts, native USD/COP totals, minimum payments by payment currency, APR, optional credit limits and utilization, due dates, dated balance history and archive/restore. Debt snapshot imports preview changes and preserve newer manual updates. Account updates never duplicate cash-flow deductions. Debt accounts persist in existing private sync and full backups; old backups remain compatible.
