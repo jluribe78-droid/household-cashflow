@@ -1,4 +1,4 @@
-import {icon} from "./icons.mjs?release=1.5.0";
+import {icon} from "./icons.mjs?release=1.6.0";
 const desktopPicker = matchMedia("(min-width: 641px) and (hover: hover) and (pointer: fine)");
 const monthLabel = new Intl.DateTimeFormat("en-US", {month:"long", year:"numeric", timeZone:"UTC"});
 const dayLabel = new Intl.DateTimeFormat("en-US", {dateStyle:"full", timeZone:"UTC"});

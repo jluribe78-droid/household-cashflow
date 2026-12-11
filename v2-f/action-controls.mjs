@@ -1,5 +1,6 @@
-import {icon} from "./icons.mjs?release=1.5.0";
-import { positionTooltip } from "./tooltip-placement.mjs";
+import {actionExplanation} from "./illustrated-help.mjs?release=1.6.0";
+import {icon} from "./icons.mjs?release=1.6.0";
+import { positionTooltip } from "./tooltip-placement.mjs?release=1.6.0";
 const esc=value=>String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;", "'":"&#39;",'"':"&quot;"}[c]));
 export function contextualIcon(action,label,name,kind,attribute="data-action"){
  if(!["data-action","data-debt-action"].includes(attribute))throw Error("Unsupported action attribute");
@@ -9,10 +10,11 @@ let dismiss=()=>{};
 export const dismissActionTooltip=()=>dismiss();
 export function mountActionTooltips(){
  const tooltip=document.createElement('div');tooltip.id='action-tooltip';tooltip.className='action-tooltip';tooltip.role='tooltip';tooltip.popover='manual';document.body.append(tooltip);
- let anchor,timer,blocked;
+ let anchor,timer,blocked,moving=false;
  const hide=()=>{clearTimeout(timer);anchor?.removeAttribute('aria-describedby');anchor=null;if(tooltip.matches(':popover-open'))tooltip.hidePopover();};
  dismiss=hide;
- const show=button=>{if(!button.isConnected||blocked===button)return;hide();anchor=button;tooltip.textContent=button.dataset.actionTip;button.setAttribute('aria-describedby',tooltip.id);tooltip.showPopover();positionTooltip(tooltip,button);};
+ const show=button=>{if(!button.isConnected||blocked===button||(moving&&button.matches('#household-income-toggle,#view-sidebar-toggle')))return;hide();anchor=button;tooltip.replaceChildren();const title=document.createElement('div');title.className='help-title';const glyph=button.querySelector('svg');if(glyph)title.append(glyph.cloneNode(true));const strong=document.createElement('strong');strong.textContent=button.dataset.actionTip;title.append(strong);tooltip.append(title);const detail=actionExplanation(button.dataset.actionTip);if(detail){const p=document.createElement('p');p.textContent=detail;tooltip.append(p);}button.setAttribute('aria-describedby',tooltip.id);tooltip.showPopover();positionTooltip(tooltip,button);};
+ window.addEventListener('sidebar-motion',event=>{moving=event.detail.active;if(moving)hide();});
  document.addEventListener('pointerover',event=>{const button=event.target.closest('[data-action-tip]');if(event.pointerType==='touch'||!button||button.contains(event.relatedTarget))return;clearTimeout(timer);timer=setTimeout(()=>show(button),250);});
  document.addEventListener('pointerout',event=>{const button=event.target.closest('[data-action-tip]');if(button&&!button.contains(event.relatedTarget)){if(blocked===button)blocked=null;clearTimeout(timer);timer=setTimeout(()=>{if(document.activeElement!==anchor)hide();},150);}});
  tooltip.addEventListener('pointerenter',()=>clearTimeout(timer));tooltip.addEventListener('pointerleave',()=>{if(document.activeElement!==anchor)hide();});

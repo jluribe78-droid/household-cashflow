@@ -1,5 +1,15 @@
 # Releases
 
+## v1.6.0 · December 11, 2026
+
+Adds in-place view navigation and a shared sticky Your Budget period bar. Both sidebars use one persistent trigger, responsive reflow and coordinated motion with Reduced Motion support. Sidebar tooltips are suppressed while moving; the income trigger follows its live destination, and sticky table headers reuse their elements during resizing.
+
+Inter body text and Sharp Sans headings, shared toolbar heights, illustrated help, consistent spacing and a quieter page gradient refine the interface. Entries use the page canvas with light bottom borders. Jump To sits closer to its table; Today and clickable paydays retain consistent navigation and arrival feedback.
+
+Household Income groups use shaded person headers, labeled contextual Add income actions and white entry rows with direct edit/remove access. Amounts align to the right inset; dates, cadence and status have a consistent reading order without redundant Received by or Occurrence fields. The calendar stays in place, highlights today's listed paydays and uses compact links with comfortable tap targets.
+
+Existing browser storage, private sync, ledger calculations and backup formats remain unchanged. See `docs/release-readiness.md` for validation and release scope.
+
 ## v1.5.0 · December 11, 2026
 
 Whole-app icon and CTA audit introduces shared glyphs and control-category styling across tables, cards, menus and dialogs. Regular actions use 16px/24px typography; contextual/toolbar actions use 14px/20px. Button borders, focus rings, radii, padding, hover states and touch targets follow shared rules. Creation/check/edit/remove/note/payment/calendar/close/disclosure icons are reused; native data-value typography and responsive visibility are preserved.

@@ -1,8 +1,9 @@
-import {icon} from './icons.mjs';
+import {enhanceTitleCase} from "./title-case.mjs?release=1.6.0";
+import {icon} from './icons.mjs?release=1.6.0';
 const selector='button, summary, select';
 const iconOnly=button=>!!button.querySelector('svg')&&!button.textContent.trim();
 function classify(element){
- if(element.matches('select'))return ['picker',element.closest('dialog')?'regular':'compact'];
+ if(element.matches('select'))return ['picker','regular'];
  if(element.matches('summary')){
   if(element.closest('.month-picker'))return ['month','heading'];
   if(element.closest('.month-actions-menu'))return ['icon','structural'];
@@ -16,7 +17,7 @@ function classify(element){
  if(element.matches('[data-tab]'))return ['tab','regular'];
  if(element.closest('.desktop-date-picker'))return [element.hasAttribute('data-month-step')?'icon':'date','compact'];
  if(element.matches('.month-step'))return ['icon','compact'];
- if(iconOnly(element))return ['icon',element.matches('.dialog-close,.desktop-date-trigger,#household-income-toggle,#household-income-close,#notice-dismiss')?'structural':'compact'];
+ if(iconOnly(element))return ['icon',element.matches('.dialog-close,.desktop-date-trigger,#household-income-toggle,#household-income-close,#view-sidebar-toggle,#view-sidebar-close,#back-to-top,#notice-dismiss')?'structural':'compact'];
  if(element.closest('.action-menu-panel'))return ['menu','regular'];
  if(element.matches('[data-new-member]'))return ['disclosure-button','compact'];
  if(element.matches('[data-format]'))return ['format','compact'];
@@ -34,6 +35,7 @@ function classify(element){
  return ['secondary','regular'];
 }
 export function enhanceControls(root=document){
+ enhanceTitleCase(root);
  const controls=[...(root.matches?.(selector)?[root]:[]),...root.querySelectorAll(selector)];
  for(const element of controls){
   if(element.matches('#notice-dismiss')&&!element.querySelector('[data-icon="close"]'))element.innerHTML=icon('close',20);

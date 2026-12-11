@@ -1,0 +1,739 @@
+/* Typography and surface refinements. Keep numerical values in the body family. */
+@font-face { font-family: Inter; src: url('./fonts/Inter-Regular.woff2') format('woff2'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: Inter; src: url('./fonts/Inter-Medium.woff2') format('woff2'); font-weight: 500; font-style: normal; font-display: swap; }
+@font-face { font-family: Inter; src: url('./fonts/Inter-SemiBold.woff2') format('woff2'); font-weight: 600; font-style: normal; font-display: swap; }
+@font-face { font-family: Inter; src: url('./fonts/Inter-Bold.woff2') format('woff2'); font-weight: 700 900; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Sharp Sans'; src: url('./fonts/SharpSans-Bold.woff2') format('woff2'); font-weight: 700 900; font-style: normal; font-display: swap; }
+:root { --font-body: Inter, system-ui, sans-serif; --font-heading: 'Sharp Sans', Inter, system-ui, sans-serif; --toolbar-height: 44px; font-family: var(--font-body); }
+body, input, textarea, select, button { font-family: var(--font-body); }
+:is(h1,h2,h3,h4,h5,h6), .brand strong { font-family: var(--font-heading); font-weight: 700; letter-spacing: -.015em; }
+:is(td,dd,time,input,select,.amount,.metric-value) { font-variant-numeric: tabular-nums; }
+/* One interaction row: data operations together, appearance alongside without a rule. */
+.expenses-toolbar-box .timeline-filter-row { align-items: flex-start; gap: 16px; }
+.timeline-query-controls { align-items: flex-start; gap: 12px; flex: 1 1 44rem; }
+.expenses-toolbar-box .timeline-query-controls .entry-search { flex: 1 1 17rem; max-inline-size: 32rem; min-inline-size: min(100%,17rem); }
+.expenses-toolbar-box .entry-search-field { block-size: var(--toolbar-height); min-block-size: var(--toolbar-height); padding: 0 12px; gap: 8px; border: 1px solid var(--line); border-radius: var(--control-radius); background: var(--surface); }
+.expenses-toolbar-box .entry-search-field input { block-size: 42px; min-block-size: 0; margin: 0; padding: 0; font-size: 1rem; line-height: 24px; }
+.expenses-toolbar-box .entry-search-field > svg { inline-size: 18px; block-size: 18px; display: block; }
+:root #entry-filters[data-control] { block-size: var(--toolbar-height); min-block-size: var(--toolbar-height) !important; padding: 9px 12px !important; }
+.timeline-filter-row .timeline-display-controls { border: 0; padding: 0; margin-inline-start: auto; min-block-size: var(--toolbar-height); }
+.timeline-query-controls .entry-sort-control, .timeline-display-controls .density-control { align-items: center; gap: 8px; min-block-size: var(--toolbar-height); font-size: .875rem; line-height: 20px; color: var(--muted); white-space: nowrap; }
+:root .timeline-filter-row select[data-control="picker"] { block-size: var(--toolbar-height); min-block-size: var(--toolbar-height); padding-block: 9px; font-size: 1rem !important; line-height: 24px !important; font-weight: 400; }
+.timeline-query-controls .entry-sort-control { flex: 0 1 auto; }
+#entry-search-results { margin-block: 8px 0; font-size: .875rem; line-height: 20px; }
+/* The timeline has a quiet surface, rather than a second nested card outline. */
+.entries-layout > .expenses-panel { border: 0; box-shadow: none; background: linear-gradient(135deg,#f4f8fe 0%,#ffffff 28%,#ffffff 78%,#f6f9fd 100%); }
+.expenses-toolbar, .expenses-toolbar-box { background: transparent; border: 0; box-shadow: none; }
+.expenses-toolbar-box .timeline-controls { border: 0; margin-block-start: 12px; padding-block: 8px 0; }
+.expenses-panel .entries-table { border: 0; box-shadow: none; }
+.expenses-panel .entries-table :is(th,td) { border-inline: 0; }
+.expenses-panel .entries-table .timeline-row > td { border-block: 0; }
+.expenses-panel .entry-group-heading { border: 0; background: var(--surface); }
+.expenses-panel .entry-group + .entry-group { margin-block-start: 32px; }
+/* Mobile entries remain distinct cards; don't remove their useful boundaries. */
+@media (max-width: 1100px) {
+ .timeline-query-controls { flex-basis: 100%; }
+ .expenses-toolbar-box .timeline-query-controls .entry-search { flex-basis: 100%; max-inline-size: none; }
+ .timeline-filter-row .timeline-display-controls { margin-inline-start: 0; }
+}
+@media (max-width: 540px) {
+ .timeline-query-controls .entry-sort-control { flex: 1 1 14rem; }
+ .timeline-query-controls #entry-sort { min-inline-size: 0; inline-size: 100%; }
+ .timeline-filter-row { gap: 12px !important; }
+}
+@media (max-width: 640px), (max-width: 960px) and (pointer: coarse) {
+ .expenses-panel .entries-table .timeline-row { border: 1px solid var(--line); box-shadow: 0 2px 6px #17273406; background: var(--surface); }
+ .expenses-panel .entries-table .timeline-row > td { background: transparent !important; }
+}
+/* Animate contained disclosure content, never hidden menu commands or ledger data. */
+@media (prefers-reduced-motion: no-preference) {
+ @keyframes income-slide-in { from { opacity: 0; transform: translateX(32px); } to { opacity: 1; transform: translateX(0); } }
+ #household-income-panel:not([hidden]) { animation: income-slide-in 200ms var(--motion-ease) both; }
+ @supports (interpolate-size: allow-keywords) {
+  details:has(> summary[data-control="disclosure"]) { interpolate-size: allow-keywords; }
+  details:has(> summary[data-control="disclosure"])::details-content { block-size: 0; overflow: clip; transition: block-size 180ms var(--motion-ease), content-visibility 180ms allow-discrete; }
+  details[open]:has(> summary[data-control="disclosure"])::details-content { block-size: auto; }
+ }
+}
+@media (prefers-reduced-motion: reduce) {
+ #household-income-panel { animation: none !important; }
+ details::details-content { transition: none !important; }
+}
+/* Sticky surfaces must remain opaque while entries scroll beneath them. */
+.expenses-panel #expenses-toolbar { background: linear-gradient(125deg,#f4f8fe,#fff 72%); }
+@media (min-width: 641px) and (pointer: fine), (min-width: 961px) {
+ .expenses-panel .entries-table.entries-table :is(th,td), .expenses-panel .sticky-table-head :is(th,td) { border-inline: 0 !important; }
+ .expenses-panel .entries-table.entries-table .timeline-row > td { border-block: 0 !important; }
+}
+@media (min-width: 1440px) and (prefers-reduced-motion: no-preference) {
+ .entries-layout { grid-template-columns: minmax(0,1fr) 0px; column-gap: 0; transition: grid-template-columns 200ms var(--motion-ease), column-gap 200ms var(--motion-ease); }
+ .entries-layout[data-income-expanded] { grid-template-columns: minmax(0,1fr) 19rem; column-gap: var(--space-3); }
+}
+/* Primary view navigation lives on the left; the income inspector stays on the right. */
+.app-header { justify-content: flex-start; }
+.app-header > .brand { flex: 1; min-inline-size: 0; }
+:root #view-sidebar-toggle, :root #view-sidebar-close { display: inline-flex; justify-content: center; align-items: center; inline-size: 44px; block-size: 44px; min-inline-size: 44px; padding: 0; border: 1px solid transparent; border-radius: 8px; background: transparent; }
+#view-sidebar-toggle { color: white; }
+#view-sidebar-close { color: var(--accent-dark); }
+#view-sidebar-toggle:is(:hover,:focus-visible) { background: #ffffff18; }
+#view-sidebar-close:is(:hover,:focus-visible) { background: var(--soft); }
+#view-sidebar { position: fixed; inset: var(--view-sidebar-top,100px) auto 12px 12px; inline-size: 248px; max-inline-size: calc(100vw - 24px); max-block-size: calc(100dvh - var(--view-sidebar-top,100px) - 12px); overflow: auto; z-index: 15; padding: 12px; background: #f8faff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 28px #0a192f20; }
+#view-sidebar[hidden] { display: none; }
+.view-sidebar-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block-end: 12px; }
+.view-sidebar-heading h2 { margin: 0; font-size: 1.125rem; }
+#view-sidebar nav { display: flex; flex-direction: column; align-items: stretch; gap: 4px; }
+:root #view-sidebar [data-tab] { display: flex; align-items: center; justify-content: flex-start; gap: 12px; width: 100%; min-block-size: 44px; padding: 10px 12px; border: 0; border-radius: 8px; font-size: .875rem; line-height: 20px; font-weight: 600; text-align: start; color: var(--muted); background: transparent; }
+#view-sidebar [data-tab] svg { flex: none; }
+:root #view-sidebar [data-tab][aria-current="page"] { color: var(--accent-dark); background: #e5edfb; }
+:root #view-sidebar [data-tab]:is(:hover,:focus-visible) { background: #eaf0fa; color: var(--accent-dark); }
+@media (min-width: 1100px) { body[data-navigation-pinned] > main { margin-inline-start: 272px; margin-inline-end: 0; max-inline-size: none; } body[data-navigation-pinned] #view-sidebar { box-shadow: none; } }
+/* Menu motion is reversible and coordinated with the pinned content space in view-sidebar.mjs. */
+@media (max-width: 640px) { .app-header > #view-sidebar-toggle { align-self: flex-start; } .app-header > .brand { flex-basis: calc(100% - 64px); } }
+/* All currency/remittance section introductions use the same quiet surface. */
+.entries-layout > .expenses-panel, .expenses-panel .entry-group-heading, .expenses-panel #expenses-toolbar { background: #f7f9fd; }
+.expenses-panel .cop-expense-reference { background: transparent; }
+.expenses-panel .entry-group { scroll-margin-block-start: var(--currency-sticky-top,0px); }
+@media (max-width: 640px) {
+ .app-header { display: grid; grid-template-columns: 44px minmax(0,1fr); gap: 12px; align-items: center; }
+ .app-header > #view-sidebar-toggle { align-self: center; }
+ .app-header > .brand { min-inline-size: 0; gap: 8px; }
+ .app-header .brand-title { flex-wrap: wrap; gap: 6px; }
+ .app-header .brand-title strong { font-size: 1.125rem; }
+ .app-header > .actions { grid-column: 1 / -1; inline-size: 100%; }
+}
+@media (min-width: 1100px) and (prefers-reduced-motion: no-preference) { body > main { transition: margin-inline-start 200ms var(--motion-ease); } }
+/* Quiet canvas depth; keep data surfaces and sticky headings readable. */
+:root { --canvas-start: #eaf1fc; --canvas-end: #fdfefe; --navigation-surface: #eaf1fb; }
+:root { --canvas-paint: radial-gradient(ellipse at 8% 0%, #dce8fa66, transparent 38%), linear-gradient(135deg, var(--canvas-start), #fbfcfe 32%, var(--canvas-end) 60%); }
+body { min-block-size: 100dvh; background: var(--canvas-paint); background-attachment: fixed; }
+.entries-layout > .expenses-panel { background: transparent; }
+.expenses-panel #expenses-toolbar { background: linear-gradient(110deg, #f3f7fd, #f8fafe); }
+.expenses-panel .entry-group-heading { background: #f7f9fd; }
+/* A contained destination strip anchors Jump to, without turning the legend into navigation. */
+.expenses-toolbar-box .timeline-controls { align-items: center; gap: 12px 20px; margin-block-start: 16px; padding-block: 0; }
+.expenses-toolbar-box .entry-jump-links { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; padding: 6px 12px; border: 0; border-radius: 12px; background: var(--navigation-surface); box-shadow: inset 0 1px 0 #ffffffc0; }
+.expenses-toolbar-box .entry-jump-links > span { font-size: .875rem; line-height: 20px; font-weight: 600; padding-inline-end: 4px; }
+.expenses-toolbar-box .timeline-controls .movement-legend { align-self: center; gap: 12px; }
+@media (max-width: 640px) {
+ .expenses-toolbar-box .entry-jump-links { inline-size: 100%; padding: 8px; gap: 4px; }
+ .expenses-toolbar-box .entry-jump-links > span { flex-basis: 100%; padding: 0 8px; }
+ .expenses-toolbar-box .entry-jump-links a.nav-shortcut { padding-inline: 8px; }
+ .expenses-toolbar-box .timeline-controls > .movement-legend { margin-inline-start: 0; justify-content: flex-start; flex-wrap: wrap; }
+}
+/* Heading areas sit directly on the canvas. Only pinned scrolling surfaces need a backing. */
+.expenses-panel #expenses-toolbar,
+.expenses-panel .expenses-toolbar-box,
+.expenses-panel .entry-group-heading { background: transparent; border: 0; box-shadow: none; }
+.expenses-panel #expenses-toolbar::before { background: transparent; }
+.expenses-panel #expenses-toolbar[data-surface-stuck],
+.expenses-panel .entry-group-heading[data-surface-stuck] { background: var(--canvas-paint); background-attachment: fixed; }
+.expenses-panel #expenses-toolbar[data-surface-stuck]::before { background: var(--canvas-paint); background-attachment: fixed; }
+/* Slate-blue column bands separate table structure from the lighter canvas. */
+:root { --table-heading-surface: #d5e1f1; --table-heading-ink: #203751; --table-heading-help: #385675; --table-heading-edge: #b8cbe3; }
+.expenses-panel .entries-table.entries-table thead th,
+.expenses-panel .sticky-table-head .sticky-table-cell,
+.expenses-panel .sticky-table-head > div { background: var(--table-heading-surface); color: var(--table-heading-ink); box-shadow: inset 0 -1px 0 var(--table-heading-edge); }
+.expenses-panel :is(.entries-table thead,.sticky-table-head) .entry-help { color: var(--table-heading-help); }
+.expenses-panel .sticky-table-cell:first-child { background: var(--table-heading-surface); }
+/* Destination navigation has its own defined surface, lighter than column headings. */
+:root { --navigation-surface: #edf2fa; }
+.expenses-toolbar-box .entry-jump-links { background: var(--navigation-surface); border: 1px solid transparent; box-shadow: none; }
+.expenses-toolbar-box .entry-jump-links > span { color: #385675; }
+.expenses-toolbar-box .entry-jump-links a.nav-shortcut:is(:hover,:focus-visible) { background: #dfe8f6; }
+/* Flat vector flags render consistently instead of inheriting platform emoji artwork. */
+.country-flag { display: inline-flex; align-items: center; justify-content: center; inline-size: 24px; block-size: 20px; margin: 0; vertical-align: -.12em; flex: none; }
+.country-flag img { display: block; inline-size: 100%; block-size: auto; border-radius: 3px; box-shadow: 0 0 0 1px #2037511a; }
+.nav-shortcut .country-flag { inline-size: 20px; block-size: 18px; }
+.opening-currency .country-flag { inline-size: 18px; block-size: 16px; }
+
+@media (min-width: 1100px) { body > main { margin-inline-start: 0; margin-inline-end: 0; } body[data-navigation-pinned] > main { margin-inline-start: 272px; } }
+
+/* Plain entry surfaces include the sticky Item cell. Today markers keep their cue. */
+@media (min-width: 641px) and (pointer: fine), (min-width: 961px) {
+ .expenses-panel .timeline-row { --ledger-row-surface: transparent; }
+ .expenses-panel .entries-table.entries-table tbody tr.timeline-row,
+ .expenses-panel .entries-table.entries-table tbody tr.timeline-row > td,
+ .expenses-panel .entries-table.entries-table tbody tr.timeline-row > td:first-child { background: var(--ledger-row-surface); }
+}
+/* Inline flags need breathing room; flex navigation already supplies an 8px gap. */
+.entry-group-heading h3 > .country-flag { margin-inline-end: 6px; }
+.opening-currency dt > .country-flag { margin-inline-end: 4px; }
+/* One stationary page-level return control, clear of table and sidebar commands. */
+:root #back-to-top[data-control="icon"] { position: fixed; inset-inline-end: max(16px, env(safe-area-inset-right)); inset-block-end: max(16px, env(safe-area-inset-bottom)); z-index: 14; display: inline-flex; align-items: center; justify-content: center; inline-size: 44px; block-size: 44px; min-inline-size: 44px; min-block-size: 44px; padding: 0; color: var(--accent-dark); background: #fff; border: 1px solid #b8cbe3; border-radius: 12px; box-shadow: 0 3px 12px #2037511c; }
+:root #back-to-top[data-control="icon"]:is(:hover,:focus-visible) { background: #e7effb; }
+:root #back-to-top[hidden] { display: none !important; }
+/* Shared spacing rhythm: related details 8, controls 12, groups 16, sections 24, major sections 32. */
+:root { --rhythm-detail: 8px; --rhythm-control: 12px; --rhythm-group: 16px; --rhythm-section: 24px; --rhythm-major: 32px; --rhythm-inset: 24px; }
+.expenses-panel { padding: var(--rhythm-inset); }
+.expenses-panel #expenses-toolbar { margin: calc(-1 * var(--rhythm-inset)) calc(-1 * var(--rhythm-inset)) 0; }
+.expenses-panel .expenses-toolbar-box { padding: var(--rhythm-inset) var(--rhythm-inset) 0; }
+.expenses-toolbar-box .timeline-filter-row { margin-block: var(--rhythm-group); }
+.expenses-toolbar-box .timeline-controls { margin-block-start: var(--rhythm-group); gap: var(--rhythm-control) var(--rhythm-group); }
+.expenses-panel .entry-group { margin-block-start: var(--rhythm-section); }
+.expenses-panel > .entry-group:nth-child(1 of .entry-group) { margin-block-start: 8px; }
+.expenses-toolbar-box .timeline-controls { padding-block-end: 0; margin-block-end: 0; }
+.expenses-panel .entry-group + .entry-group { margin-block-start: var(--rhythm-major); padding-block-start: 0; }
+.expenses-panel .entry-group-heading { min-block-size: 44px; padding-block: 0; margin-block: 0 var(--rhythm-group); gap: var(--rhythm-detail) var(--rhythm-control); }
+.expenses-panel .entry-group-heading:has(+ .cop-expense-reference) { margin-block-end: 0; }
+.expenses-panel .entry-group-heading + .cop-expense-reference { margin-block: var(--rhythm-detail) var(--rhythm-group); }
+.expenses-panel .full-month-label { margin-block: var(--rhythm-detail) 0; }
+.review-grid, .overview-layout .overview-cards { gap: var(--rhythm-group); }
+.review-card { padding: var(--rhythm-group); }
+.review-card h3 { margin: 0; }
+:root dialog { padding: var(--rhythm-inset); }
+:is(.budget-form .dialog-heading,.planner-dialog-heading) { padding-block-end: var(--rhythm-control); margin-block-end: var(--rhythm-control); }
+.budget-form .fields { gap: var(--rhythm-control) var(--rhythm-group); }
+:is(.budget-form .dialog-actions,.planner-dialog .planner-dialog-actions) { gap: var(--rhythm-control); margin-block-start: var(--rhythm-section); padding-block-start: var(--rhythm-control); }
+@media (max-width: 640px) { :root { --rhythm-section: 16px; --rhythm-major: 24px; --rhythm-inset: 16px; } }
+@media (min-width: 1440px) { body:has(.entries-layout[data-income-expanded]) #back-to-top { inset-inline-end: calc(19rem + 32px); } }
+/* Budget period scopes monthly views, while Accounts remains date-independent. */
+:root { --budget-period-height: 60px; --entries-sticky-top: calc(var(--budget-period-height) + 8px); }
+#budget-period-bar { position: sticky; inset-block-start: 0; z-index: 10; display: flex; align-items: center; gap: 16px; min-block-size: 60px; padding: 8px 16px; margin-block: 0 16px; border: 0; border-radius: 10px; color: #29445f; background: #dce7f6; }
+#budget-period-bar[hidden] { display: none; }
+#budget-period-label { font-size: .875rem; font-weight: 600; line-height: 20px; white-space: nowrap; }
+#budget-period-bar #months { margin: 0; padding: 0; border: 0; display: flex; gap: 8px; min-inline-size: 0; }
+#budget-period-bar .month-navigation { gap: 4px; }
+#budget-period-bar .month-picker > summary { min-block-size: 42px; padding: 8px 12px; }
+#budget-period-bar .budget-month-title { display: inline-flex; align-items: center; gap: 8px; font: 600 1rem/24px var(--font-body); white-space: nowrap; }
+#budget-period-bar .month-switcher .month-step { inline-size: 44px; min-inline-size: 44px; block-size: 44px; }
+#month-plan-actions:empty { display: none; }
+.month-header { align-items: flex-start; gap: 16px; margin-block-end: 24px; }
+.month-header #opening-balances { margin-inline-start: auto; }
+#view-sidebar .view-navigation-group { display: flex; flex-direction: column; gap: 4px; }
+#view-sidebar .view-navigation-group + .view-navigation-group { margin-block-start: 20px; }
+#view-sidebar .view-navigation-group h3 { margin: 0 0 4px; padding: 0 12px; font: 600 .75rem/20px var(--font-body); color: var(--muted); }
+.expenses-panel { --currency-sticky-top: calc(var(--budget-period-height) + 8px + var(--expenses-toolbar-height,0px)); }
+@media (max-width: 980px), (max-height: 650px) {
+ .expenses-panel #expenses-toolbar { position: static; }
+ .expenses-panel { --currency-sticky-top: calc(var(--budget-period-height) + 8px); }
+}
+@media (max-width: 640px) {
+ #budget-period-bar { flex-direction: column; align-items: flex-start; gap: 4px; padding: 8px; }
+ #budget-period-label { padding-inline-start: 4px; font-size: .75rem; line-height: 16px; }
+ #budget-period-bar .month-picker > summary { padding-inline: 8px; }
+ #budget-period-bar .budget-month-title { font-size: .875rem; }
+ #budget-period-bar .month-navigation { gap: 0; }
+ .month-header #opening-balances { margin-inline-start: 0; }
+ .expenses-panel :is(#today-usd,#today-cop) { scroll-margin-block-start: calc(var(--budget-period-height) + var(--group-heading-height,44px) + 16px); }
+}
+/* The Type help previews the exact row symbols instead of repeating a permanent legend. */
+#entry-tooltip.type-help-key { inline-size: min(22rem,calc(100vw - 16px)); max-block-size: calc(100dvh - 24px); overflow-y: auto; padding: 16px; border: 1px solid var(--line); border-radius: 10px; background: #fff; color: var(--ink); }
+#entry-tooltip.type-help-key > strong { display: block; margin-block-end: 12px; font-size: 1rem; }
+#entry-tooltip.type-help-key ul { list-style: none; padding: 0; margin: 0; display: grid; gap: 16px; }
+#entry-tooltip.type-help-key li { margin: 0; padding: 0; }
+#entry-tooltip.type-help-key .movement-label { display: inline-flex; align-items: center; gap: 8px; }
+#entry-tooltip.type-help-key .movement-icon { flex: none; }
+#entry-tooltip.type-help-key p { margin: 4px 0 0; color: var(--muted); font-size: .875rem; line-height: 20px; }
+.mobile-type-help { display: none; }
+@media (max-width: 640px), (max-width: 960px) and (pointer: coarse) {
+ .mobile-type-help { display: block; }
+ :root .mobile-type-help .entry-help[data-control="help"] { display: inline-flex; align-items: center; gap: 8px; inline-size: auto; min-inline-size: 44px; block-size: 44px; padding: 8px; font: 600 .875rem/20px var(--font-body); color: var(--accent-dark); }
+}
+/* Sticky layers share measured edges: period → toolbar → section → columns. */
+.expenses-panel #expenses-toolbar { top: var(--budget-period-height); }
+.expenses-panel { --currency-sticky-top: calc(var(--budget-period-height) + var(--expenses-toolbar-height,0px)); }
+.expenses-panel #expenses-toolbar::before { display: none; }
+@media (max-width: 980px), (max-height: 650px) { .expenses-panel { --currency-sticky-top: var(--budget-period-height); } }
+/* A desktop inspector needs enough width for its two related actions. */
+@media (min-width: 641px) {
+ #household-income-panel .income-source-actions { flex-wrap: nowrap; gap: 8px; justify-content: flex-start; padding-block-end: 0; margin-block: 16px 24px; }
+ #household-income-panel .income-source-actions > .income-add { flex: none; padding-inline: 12px !important; }
+ #household-income-panel .income-source-actions > .income-settings { flex: 1; min-inline-size: 0; }
+ #household-income-panel .income-settings > summary { padding-inline: 8px; gap: 6px; }
+ #household-income-panel .income-source-actions:has(.income-settings[open]) { display: grid; grid-template-columns: 1fr; }
+ .entries-layout > #household-income-panel[data-income-preview] { inline-size: 21rem; }
+}
+@media (min-width: 1440px) {
+ .entries-layout[data-income-expanded] { grid-template-columns: minmax(0,1fr) 21rem; }
+ body:has(.entries-layout[data-income-expanded]) #back-to-top { inset-inline-end: calc(21rem + 32px); }
+}
+/* All day contents are centered on the same seven-column grid. */
+.income-calendar table { table-layout: fixed; inline-size: 100%; border-collapse: collapse; }
+.income-calendar :is(th,td) { inline-size: calc(100% / 7); text-align: center; padding-inline: 0; }
+.income-calendar tbody td { height: 44px; vertical-align: middle; }
+.income-calendar td > a.nav-shortcut { display: flex; align-items: center; justify-content: center; inline-size: 32px; min-inline-size: 32px; block-size: 36px; min-block-size: 36px; margin-inline: auto; padding: 0 0 4px; gap: 0; box-sizing: border-box; position: relative; }
+.income-calendar td > :is(time,a.nav-shortcut) { border-radius: 8px; }
+.income-calendar td > time { inline-size: 32px; block-size: 36px; }
+.income-calendar td > a.nav-shortcut > time { display: block; line-height: 20px; }
+.income-calendar td .calendar-pay { inset-block-end: 4px; }
+#budget-period-bar #view-sidebar-toggle { color: var(--accent-dark); background: transparent; flex: none; }
+#budget-period-bar #view-sidebar-toggle:is(:hover,:focus-visible) { background: #c8d9ef; }
+@media (max-width: 640px) {
+ #budget-period-bar { display: grid; grid-template-columns: 44px minmax(0,1fr); gap: 0 4px; }
+ #budget-period-bar[hidden] { display: none; }
+ #budget-period-bar #view-sidebar-toggle { grid-row: 1 / 3; }
+ #budget-period-bar #budget-period-label { grid-column: 2; }
+ #budget-period-bar #months { grid-column: 2; }
+ #budget-period-bar .month-switcher .month-step { inline-size: 32px; min-inline-size: 32px; }
+ #budget-period-bar .month-picker > summary { padding-inline: 4px; }
+ #budget-period-bar .month-actions-menu > summary { inline-size: 32px; }
+ .app-header { display: flex; flex-wrap: wrap; }
+ .app-header > .brand { flex-basis: 100%; }
+}
+.period-month-short { display: none; }
+@media (max-width: 640px) {
+ #budget-period-bar .month-switcher .month-step { inline-size: 44px; min-inline-size: 44px; }
+ #budget-period-bar .month-actions-menu > summary { inline-size: 44px; }
+ #budget-period-bar .period-month-full { display: none; }
+ #budget-period-bar .period-month-short { display: inline; }
+}
+/* One sticky period-context bar includes planning actions and opening balances. */
+#budget-period-bar { flex-wrap: wrap; column-gap: 12px; row-gap: 8px; }
+#budget-period-bar #month-plan-actions { margin: 0; flex: 0 0 auto; }
+#budget-period-bar #opening-balances { margin-inline-start: auto; max-inline-size: 100%; }
+#budget-period-bar .opening-summary { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 4px 12px; }
+#budget-period-bar :is(.opening-heading,.opening-values) { margin: 0; padding: 0; border: 0; min-block-size: 0; }
+#budget-period-bar .opening-values { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+#budget-period-bar .opening-currency { display: inline-flex; align-items: baseline; gap: 4px; }
+#budget-period-bar .opening-currency + .opening-currency { margin: 0; padding-inline-start: 0; border: 0; }
+#budget-period-bar .opening-currency :is(dt,dd) { margin: 0; font-size: .875rem; line-height: 20px; }
+#budget-period-bar .opening-amount { font-weight: 700; }
+#budget-period-bar .opening-label { font-size: .75rem; line-height: 20px; }
+#budget-period-bar .opening-reference { flex-basis: 100%; display: flex; align-items: baseline; justify-content: flex-end; flex-wrap: wrap; gap: 4px 8px; margin: 0; padding: 0; border: 0; font-size: .75rem; line-height: 16px; }
+#budget-period-bar .month-tools { margin: 0; }
+#budget-period-bar .plan-next { white-space: nowrap; }
+@media (max-width: 1100px) { #budget-period-bar #opening-balances { flex-basis: 100%; margin-inline-start: 0; } #budget-period-bar .opening-summary,#budget-period-bar .opening-reference { justify-content: flex-start; } }
+@media (max-width: 640px) {
+ #budget-period-bar #month-plan-actions,#budget-period-bar #opening-balances { grid-column: 1 / -1; }
+ #budget-period-bar #month-plan-actions { margin-block-start: 8px; }
+ #budget-period-bar #opening-balances { margin-block-start: 8px; }
+ #budget-period-bar .opening-summary { gap: 4px 8px; }
+ #budget-period-bar .opening-values { gap: 4px 8px; }
+}
+/* Interface titles use sentence case in source copy; never recase personal or account names. */
+:is(h1,h2,h3,h4,h5,h6,.dialog-heading,.planner-dialog-heading,.budget-month-title) { text-transform: none; }
+#budget-period-bar #opening-balances { max-inline-size: min(38rem,100%); flex: 0 1 38rem; }
+@media (max-width: 1100px) { #budget-period-bar #opening-balances { flex-basis: 100%; max-inline-size: 100%; } }
+@media (min-width: 1440px) {
+ .entries-layout > #household-income-panel:not([data-income-preview]) { top: calc(var(--budget-period-height) + 12px); max-block-size: calc(100dvh - var(--budget-period-height) - 24px); }
+}
+/* Both sidebars are in-flow disclosures, each operated by one persistent control. */
+body > main, body[data-navigation-pinned] > main { margin-inline: 0; transition: none; }
+#view { display: grid; grid-template-columns: 0px minmax(0,1fr); column-gap: 0; align-items: start; }
+#view > .view-content { grid-column: 2; min-inline-size: 0; }
+#view > #view-sidebar { grid-column: 1; grid-row: 1; position: sticky; inset: auto; top: calc(var(--budget-period-height) + 12px); inline-size: auto; min-inline-size: 0; max-inline-size: none; max-block-size: calc(100dvh - var(--budget-period-height) - 24px); margin: 0; padding: 0; overflow-x: clip; overflow-y: auto; border: 0; border-radius: 0; background: transparent; box-shadow: none; opacity: 0; }
+body[data-navigation-pinned] #view { grid-template-columns: 248px minmax(0,1fr); column-gap: 24px; }
+body[data-navigation-pinned] #view > #view-sidebar { opacity: 1; }
+#view-sidebar > :is(.view-sidebar-heading,nav) { min-inline-size: 248px; }
+#view-sidebar .view-sidebar-heading { min-block-size: 44px; margin-block-end: 12px; }
+#view-sidebar[hidden] { display: none !important; }
+.entries-layout[data-income-expanded] #household-income-toggle { display: inline-flex !important; }
+#household-income-toggle { grid-area: auto; }
+#household-income-panel:not([hidden]) { animation: none; }
+#household-income-panel { min-inline-size: 0; opacity: 1; }
+#household-income-panel[data-income-closing] { opacity: 0; pointer-events: none; }
+.income-column-heading { grid-template-columns: minmax(0,1fr); }
+@media (prefers-reduced-motion: no-preference) {
+ #view { transition: grid-template-columns 200ms var(--motion-ease), column-gap 200ms var(--motion-ease); }
+ #view > #view-sidebar,#household-income-panel { transition: none; }
+}
+@media (max-width: 980px) {
+ #view,body[data-navigation-pinned] #view { grid-template-columns: minmax(0,1fr); column-gap: 0; }
+ #view > .view-content { grid-column: 1; grid-row: 2; }
+ #view > #view-sidebar { position: static; max-block-size: none; }
+ body[data-navigation-pinned] #view > #view-sidebar { margin-block-end: 24px; }
+ #view-sidebar > :is(.view-sidebar-heading,nav) { min-inline-size: 0; }
+}
+@media (max-width: 980px) {
+ body #view > #view-sidebar { padding-block: 0; }
+ body[data-navigation-pinned] #view > #view-sidebar { margin-block-end: 0; }
+ #view > #view-sidebar > nav { padding-block: 16px 40px; }
+}
+/* The period is an application context band, not a card inside the page. */
+#budget-period-bar { inline-size: 100%; margin: 0; border-radius: 0; padding: 16px var(--page-gutter); min-block-size: 80px; background: #dce7f6; box-shadow: none; }
+@media (max-width: 640px) { #budget-period-bar { padding-block: 12px; } }
+.entries-layout[data-income-expanded] .expenses-toolbar-box > .split-head { grid-template-columns: minmax(0,1fr) auto auto; }
+@media (max-width: 760px) { .entries-layout[data-income-expanded] .expenses-toolbar-box > .split-head { grid-template-columns: minmax(0,1fr) auto; } }
+/* The primary navigation has a continuous dark column; the income inspector keeps its original light surface. */
+:root { --navigation-column-surface: #c4d5ed; --navigation-column-text: #203751; --navigation-column-muted: #405872; --navigation-column-hover: transparent; --navigation-column-selected: transparent; }
+#view { position: relative; isolation: isolate; }
+#view > #view-sidebar { background: var(--navigation-column-surface); color: var(--navigation-column-text); padding: 16px; min-block-size: calc(100dvh - var(--budget-period-height) - 24px); z-index: 1; }
+#view-sidebar > :is(.view-sidebar-heading,nav) { min-inline-size: 216px; }
+#view-sidebar .view-sidebar-heading h2 { color: var(--navigation-column-text); }
+#view-sidebar .view-navigation-group h3 { color: var(--navigation-column-muted); }
+:root #view-sidebar [data-tab] { color: var(--navigation-column-text); }
+:root #view-sidebar [data-tab]:is(:hover,:focus-visible) { background: transparent; color: #144787; }
+:root #view-sidebar [data-tab][aria-current="page"] { background: transparent; color: #123e73; box-shadow: none; font-weight: 700; }
+#view-sidebar [data-tab]:focus-visible { outline-color: #1759b5; }
+.entries-layout > #household-income-panel { background: var(--surface); padding: var(--panel-pad,20px); border: 1px solid var(--line); border-radius: var(--panel-radius,16px); box-shadow: none; }
+@media (min-width: 981px) {
+ body[data-navigation-pinned] #view::before { content: ''; position: absolute; inset-block: -20px 0; inset-inline-start: calc(-1 * var(--page-gutter)); inline-size: calc(248px + var(--page-gutter)); background: var(--navigation-column-surface); z-index: 0; pointer-events: none; }
+ #view > .view-content { position: relative; z-index: 1; }
+}
+@media (max-width: 980px) { #view-sidebar > :is(.view-sidebar-heading,nav) { min-inline-size: 0; } #view > #view-sidebar { min-block-size: 0; } }
+
+/* Closely related context layers; navigation states are text-led rather than filled tiles. */
+#budget-period-bar { background: #c9d9ef; }
+:root #view-sidebar [data-tab]:hover { text-decoration: none; }
+:root #view-sidebar [data-tab][aria-current="page"] > span::after { content: ''; display: inline-block; inline-size: 5px; block-size: 5px; border-radius: 50%; margin-inline-start: 8px; background: currentColor; vertical-align: middle; }
+.income-inspector-heading { display: flex; align-items: center; gap: 8px; flex: none; margin-inline-start: auto; }
+.income-inspector-heading h2 { margin: 0; font-size: 1rem; line-height: 24px; white-space: nowrap; }
+.expenses-toolbar-box > .split-head,
+.entries-layout[data-income-expanded] .expenses-toolbar-box > .split-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.expenses-toolbar-box > .split-head > #cash-flow-heading { flex: 1 1 14rem; }
+@media (max-width: 760px) { .expenses-toolbar-box > .split-head > .actions { flex-basis: 100%; order: 3; } .income-inspector-heading { flex: 0 1 auto; } }
+/* White shell experiment: one Your budget context label, no repeated navigation title. */
+#budget-period-bar,#view > #view-sidebar { background: #fff; }
+body[data-navigation-pinned] #view::before { background: #fff; }
+#view-sidebar .view-navigation-group h3 { color: var(--muted); }
+#view-sidebar [data-tab] { color: var(--ink); }
+/* Use typographic grouping and space rather than nesting decorative cards. */
+#household-income-panel .income-group,#household-income-panel .income-list > .income-entry { background: transparent; border: 0; border-radius: 0; box-shadow: none; padding-inline: 0; }
+#household-income-panel .income-group { padding-block: 0; margin-block-start: 24px; }
+#household-income-panel .income-list { gap: 24px; }
+#household-income-panel .income-list > .income-entry { padding-block: 0; }
+.overview-layout .overview-section,.overview-layout .overview-currency,.overview-layout .review-card,.overview-layout .overview-cards > .card { border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+.overview-layout .overview-section { padding-inline: 0; }
+.review-grid { gap: 24px; }
+.review-card { padding-inline: 0; }
+/* A compact in-page contents row, not another floating panel. */
+.expenses-toolbar-box .entry-jump-links { background: transparent; border: 0; box-shadow: none; border-radius: 0; padding: 0; gap: 4px 12px; }
+.expenses-toolbar-box .entry-jump-links a.nav-shortcut { padding-inline: 4px; }
+.expenses-toolbar-box .entry-jump-links a.nav-shortcut span { text-decoration: underline; text-decoration-color: #93abc9; text-underline-offset: 4px; }
+.expenses-toolbar-box .entry-jump-links > span { color: var(--muted); }
+/* Illustrated contextual explanations share a readable structure, without interactive controls. */
+#entry-tooltip.illustrated-help,.action-tooltip { inline-size: max-content; max-inline-size: min(23rem,calc(100vw - 16px)); padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); line-height: 20px; }
+.help-title { display: flex; align-items: center; gap: 8px; }
+.help-title svg { inline-size: 18px; block-size: 18px; flex: none; color: var(--accent-dark); }
+.help-title strong { font-size: .875rem; font-weight: 600; }
+:is(#entry-tooltip.illustrated-help,.action-tooltip) p { margin: 8px 0 0; color: var(--muted); font-size: .875rem; line-height: 20px; }
+.help-example { margin-block-start: 12px; padding: 8px 12px; background: #f0f4fa; color: #3e5671; font-size: .8125rem; line-height: 20px; }
+.help-state-preview { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-block-start: 12px; }
+.help-state-preview .pending { background: #d4e0ef; color: #34495e; }
+.help-state-preview .cleared { background: #e3f2ec; color: #17643d; }
+.help-state-preview .past-due { background: #fae8eb; color: #972b38; }
+@media (max-width: 980px) { .entries-layout:has(> #household-income-panel[hidden]) > .expenses-panel { grid-row: 3; } }
+.entries-layout > .income-inspector-heading { justify-content: flex-start; gap: 8px; }
+
+/* Income is operated only by the original icon alongside Plan remittance. */
+.entries-layout { display: grid; grid-template-columns: minmax(0,1fr) 0px; gap: 0; align-items: start; }
+.entries-layout > .expenses-panel { grid-column: 1; grid-row: 1; }
+.entries-layout > #household-income-panel { grid-column: 2; grid-row: 1; margin: 0; padding: 0; min-inline-size: 0; border: 0; border-radius: 0; background: transparent; }
+.entries-layout[data-income-expanded] { grid-template-columns: minmax(0,1fr) 21rem; column-gap: 24px; }
+.entries-layout[data-income-expanded] > .expenses-panel { grid-column: 1; }
+#household-income-heading { margin: 0 0 16px; min-block-size: 44px; display: flex; align-items: center; }
+.expenses-toolbar-box > .split-head > .actions { flex-wrap: wrap; gap: 8px; }
+@media (min-width: 981px) {
+ .entries-layout > #household-income-panel:not([data-income-preview]) { position: sticky; top: calc(var(--budget-period-height) + 12px); max-block-size: calc(100dvh - var(--budget-period-height) - 24px); overflow: auto; }
+}
+@media (max-width: 980px) {
+ .entries-layout,.entries-layout[data-income-expanded] { grid-template-columns: minmax(0,1fr); gap: 16px; }
+ .entries-layout > #household-income-panel { grid-column: 1; grid-row: 1; position: static; max-block-size: none; }
+ .entries-layout > .expenses-panel,.entries-layout[data-income-expanded] > .expenses-panel { grid-column: 1; grid-row: 2; }
+ .entries-layout:has(> #household-income-panel[hidden]) > .expenses-panel { grid-row: 1; }
+}
+/* Navigation follows the same surface, text and focus tokens as the shared pickers. */
+:root #view-sidebar [data-tab]:is(:hover,:focus-visible) { background: var(--soft); color: var(--accent-dark); box-shadow: none; text-decoration: none; }
+:root #view-sidebar [data-tab][aria-current="page"] { background: var(--soft); color: var(--accent-dark); font-weight: 600; box-shadow: none; }
+:root #view-sidebar [data-tab][aria-current="page"] > span::after { content: none; }
+#view-sidebar [data-tab]:focus-visible { outline: 2px solid var(--focus-color); outline-offset: 2px; }
+/* Overview follows the same page → section → content hierarchy without decorative cards. */
+.overview-layout { display: grid; grid-template-columns: minmax(0,1fr) 21rem; grid-template-areas: 'heading heading' 'balances balances' 'review review' 'activity calendar' 'daily daily'; align-items: start; gap: 32px 32px; }
+.overview-page-heading { grid-area: heading; }
+.overview-page-heading h2 { margin: 0; font-size: var(--heading-section); }
+.overview-page-heading > p { margin: 8px 0 0; font-size: .875rem; line-height: 20px; }
+.overview-balance-section { grid-area: balances; }
+.overview-layout .needs-review { grid-area: review; }
+.overview-activity-section { grid-area: activity; }
+.overview-calendar-section { grid-area: calendar; }
+.overview-daily-section { grid-area: daily; }
+.overview-layout .overview-section { padding: 0; margin: 0; border: 0; background: transparent; }
+.overview-layout .overview-section > h2,.overview-layout .overview-section > .split-head h2 { margin: 0; font-size: 1.125rem; line-height: 24px; }
+.overview-layout .overview-cards { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 32px; margin: 16px 0 0; }
+.overview-layout .overview-currency { padding: 0; margin: 0; }
+.overview-layout .overview-currency .split-head { align-items: center; min-block-size: 44px; gap: 8px 16px; }
+.overview-layout .overview-currency h3 { margin: 0; font-size: 1rem; line-height: 24px; }
+.overview-currency .overview-balances { margin-block: 8px 0; padding: 0; border: 0; gap: 16px 24px; }
+.overview-layout .overview-balances > div + div { margin: 0; padding: 0; border: 0; }
+.overview-balances dt { font-size: .875rem; line-height: 20px; }
+.overview-balances dd { margin: 8px 0 0; font-size: 1.25rem; line-height: 28px; font-weight: 600; }
+.overview-balances > div:first-child dd { font-size: 1.625rem; line-height: 32px; font-weight: 700; }
+.overview-layout .review-grid { margin-block-start: 16px; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 24px; }
+.overview-layout .review-card { padding: 0; gap: 12px; }
+.overview-layout .review-card h3 { margin: 0; font-size: 1rem; line-height: 24px; }
+.overview-layout .overview-note { margin-block: 8px 16px; }
+.overview-layout .overview-bills { margin: 0; padding: 0; }
+.overview-layout .overview-bills li { padding-block: 12px; gap: 16px; align-items: start; }
+.overview-layout .overview-bills li > span { flex: none; text-align: end; font-size: .875rem; line-height: 20px; }
+.overview-layout .overview-bills small { margin-block-start: 4px; font-size: .8125rem; line-height: 20px; }
+.overview-layout .overview-activity-table thead th { background: var(--table-heading-surface); color: var(--table-heading-ink); }
+.overview-layout .overview-activity-table :is(th,td) { padding: 12px 16px; font-size: .875rem; }
+.overview-calendar-section .pay-calendar-heading { min-block-size: 44px; margin-block-end: 8px; }
+.overview-calendar-section .pay-calendar-heading h2 { margin: 0; font-size: 1.125rem; }
+.overview-daily-section > .overview-timeline { margin-block-start: 16px; }
+@media (max-width: 1100px) {
+ .overview-layout { grid-template-columns: minmax(0,1fr); grid-template-areas: 'heading' 'balances' 'review' 'activity' 'calendar' 'daily'; }
+ .overview-calendar-section { max-inline-size: 28rem; inline-size: 100%; }
+}
+@media (max-width: 760px) {
+ .overview-layout { gap: 24px; }
+ .overview-layout .overview-cards,.overview-layout .review-grid { grid-template-columns: minmax(0,1fr); gap: 24px; }
+ .overview-currency .overview-balances { gap: 16px; }
+ .overview-balances > div:first-child dd { font-size: 1.375rem; line-height: 28px; }
+ .overview-balances dd { font-size: 1.125rem; line-height: 24px; }
+}
+/* The same control moves from the timeline action slot to its expanded inspector header. */
+.entries-layout > #household-income-panel { padding: 24px; background: #e1eaf7; }
+.income-panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-block-size: 44px; margin-block-end: 16px; }
+.income-panel-heading #household-income-heading { margin: 0; min-block-size: 0; font-size: 1.25rem; line-height: 24px; }
+.income-panel-heading #household-income-toggle { flex: none; margin: 0; }
+@media (max-width: 980px) {
+ #cash-flow-timeline > #household-income-panel { margin-inline: calc(-1 * var(--rhythm-inset)); padding: var(--rhythm-inset); background: #e1eaf7; }
+}
+/* One readable bill per line and one disclosure cue per explanation. */
+.overview-layout .overview-bills { display: block; }
+.overview-layout .overview-bills li { display: grid; grid-template-columns: minmax(0,1fr) max-content; align-items: start; }
+.cash-explanation summary:has(.disclosure-glyph)::before { content: none; }
+/* Shared left icon axis and type scale for application context. */
+.app-header .brand { gap: 12px; }
+.app-header .brand-logo { inline-size: 44px; block-size: 44px; object-fit: contain; padding: 6px; }
+#budget-period-label { font-size: 1rem; line-height: 24px; font-weight: 600; }
+#view > #view-sidebar { padding-inline: 0; }
+#view-sidebar > nav { min-inline-size: 248px; }
+#view-sidebar .view-navigation-group h3 { padding-inline-start: 56px; }
+:root #view-sidebar [data-tab] { display: grid !important; grid-template-columns: 44px minmax(0,1fr); gap: 12px; padding: 8px 0; text-align: start; }
+#view-sidebar [data-tab] > svg { inline-size: 20px; block-size: 20px; justify-self: center; }
+@media (max-width: 640px) { #budget-period-label { font-size: .875rem; line-height: 20px; } }
+/* Flat near-white subregions show the calendar and each person's boundaries. */
+#household-income-panel .income-calendar { background: #f5f8fe; padding: 16px; margin-block: 0 24px; }
+#household-income-panel .income-group { background: #fbfcff; padding: 16px; margin-block: 24px 0; border: 0; border-radius: 0; }
+#household-income-panel .income-group > summary { margin-block-end: 12px; }
+#household-income-panel .income-list { gap: 16px; }
+#household-income-panel .income-list > .income-entry { background: #fff; padding: 16px 0; border: 0; }
+#household-income-panel .income-source { padding-block-start: 16px; margin-block-start: 16px; }
+@media (min-width: 981px) {
+ .entries-layout > #household-income-panel:not([data-income-preview]) { top: var(--budget-period-height); min-block-size: calc(100dvh - var(--budget-period-height)); max-block-size: calc(100dvh - var(--budget-period-height)); box-shadow: 0 calc(-1 * var(--income-band-gap,20px)) 0 #e1eaf7; }
+}
+@media (max-width: 980px) { #view-sidebar > nav { min-inline-size: 0; } }
+@media (min-width: 981px) {
+ body[data-navigation-pinned] #budget-period-label { inline-size: calc(248px + var(--rhythm-inset) - 44px); flex: none; }
+ body[data-navigation-pinned] #budget-period-bar #opening-balances { flex: 1 1 20rem; }
+}
+@media (max-width: 640px) {
+ .app-header { flex-direction: row; align-items: center; }
+ .app-header > .brand { flex: 1 1 100%; inline-size: 100%; justify-content: flex-start; }
+}
+/* Navigation states are edge-to-edge bands rather than rounded tiles. */
+#view > #view-sidebar { margin-inline-start: calc(-1 * var(--page-gutter)); inline-size: calc(100% + var(--page-gutter)); padding-inline-start: var(--page-gutter); }
+#view-sidebar > nav { margin-inline-start: calc(-1 * var(--page-gutter)); inline-size: calc(100% + var(--page-gutter)); }
+:root #view-sidebar [data-tab] { border-radius: 0; padding-inline-start: var(--page-gutter); }
+#view-sidebar .view-navigation-group h3 { padding-inline-start: calc(56px + var(--page-gutter)); }
+#view-sidebar [data-tab]:focus-visible { outline-offset: -2px; }
+/* Clear entry boundaries without adding nested gutters or taller cards. */
+#household-income-panel .income-group { padding: 8px; background: #f3f7fd; }
+#household-income-panel .income-group > summary { padding-inline: 8px; }
+#household-income-panel .income-group > .income-add,
+#household-income-panel .income-source-heading,
+#household-income-panel .income-schedule-row,
+#household-income-panel .income-schedule-action,
+#household-income-panel .payday-preview { margin-inline: 8px; }
+#household-income-panel .income-list { gap: 12px; }
+#household-income-panel .income-list > .income-entry { padding: 12px 8px; background: #fff; box-shadow: inset 0 0 0 1px #d5e0ef, inset 3px 0 #b8cbe3; border: 0; border-radius: 0; }
+#household-income-panel .income-entry dl { margin-block-start: 12px; gap: 8px 12px; }
+/* Group captions begin on the same left edge as navigation glyphs. */
+#view-sidebar .view-navigation-group h3 { padding-inline-start: calc(12px + var(--page-gutter)); }
+/* A single structural boundary separates the shared budget context from the workspace. */
+#budget-period-bar { border-block-end: 1px solid #c3d1e3; }
+/* Continuous income rows: preserve internal padding, remove outer gutters and gaps. */
+#household-income-panel .income-list { gap: 0; margin-inline: -8px; inline-size: calc(100% + 16px); }
+#household-income-panel .income-list > .income-entry { margin: 0; }
+/* Zero outside spacing, with a clear content inset on every side of each income entry. */
+#household-income-panel .income-list { gap: 0; }
+#household-income-panel .income-list > .income-entry { margin: 0; padding: 16px; }
+/* White section surfaces; income groups extend to the inspector's side edges. */
+#household-income-panel { --income-panel-inset: 24px; }
+#household-income-panel :is(.income-calendar,.income-group,.income-source,.income-entry,.income-settings-panel) { background: #fff; }
+#household-income-panel .income-groups { margin-inline: calc(-1 * var(--income-panel-inset)); }
+#household-income-panel .income-group { padding-inline: 0; }
+#household-income-panel .income-group > summary { padding-inline: 16px; }
+#household-income-panel .income-group > .income-add,
+#household-income-panel .income-source-heading,
+#household-income-panel .income-schedule-row,
+#household-income-panel .income-schedule-action,
+#household-income-panel .payday-preview { margin-inline: 16px; }
+#household-income-panel .income-list { margin-inline: 0; inline-size: 100%; gap: 0; }
+#household-income-panel .income-list > .income-entry { margin: 0; padding: 16px; }
+@media (max-width: 980px) { #household-income-panel { --income-panel-inset: var(--rhythm-inset); } }
+#cash-flow-timeline > #household-income-panel { border: 0; border-radius: 0; }
+/* Person actions share the disclosure header without nesting buttons inside summary. */
+#household-income-panel .income-person-wrapper { position: relative; background: #fff; margin-block: 24px 0; anchor-scope: --income-person-summary; }
+#household-income-panel .income-person-wrapper + .income-person-wrapper { margin-block-start: 0; }
+#household-income-panel .income-person-wrapper > .income-group { margin-block: 0; }
+#household-income-panel .income-person-wrapper > .income-group > summary { display: inline-flex; inline-size: max-content; max-inline-size: calc(100% - 132px); padding: 8px 16px; min-block-size: 44px; margin-block-end: 0; anchor-name: --income-person-summary; }
+:root #household-income-panel .person-add-income[data-control] { position: absolute; inset-block-start: 4px; inset-inline-end: 16px; margin: 0; padding-inline: 8px !important; white-space: nowrap; }
+@supports (left: anchor(right)) {
+ :root #household-income-panel .person-add-income[data-control] { position-anchor: --income-person-summary; left: anchor(right); right: auto; top: calc(anchor(top) + 4px); }
+}
+#household-income-panel .income-schedule-icon { margin: 0; flex: none; }
+#household-income-panel .income-schedule-icon .contextual-icon-label { display: none; }
+#household-income-panel .income-schedule-icon[data-control] { inline-size: 36px; min-inline-size: 36px; block-size: 36px; padding: 0 !important; }
+#household-income-panel .income-source-heading { align-items: center; gap: 8px; }
+#household-income-panel .income-schedule-row { align-items: center; gap: 8px; }
+@media (max-width: 640px), (pointer: coarse) {
+ #household-income-panel .income-schedule-icon[data-control] { inline-size: 44px; min-inline-size: 44px; block-size: 44px; }
+ :root #household-income-panel .person-add-income[data-control] { inset-block-start: 0; }
+}
+#household-income-panel .income-person-wrapper > .income-group { padding-block: 0; }
+/* Column labels sit on the canvas; a stronger baseline provides structure. */
+.expenses-panel .entries-table.entries-table thead th { background: transparent; box-shadow: none; border-block-end: 2px solid #9db4d2; color: var(--ink); }
+.expenses-panel .sticky-table-head { background: var(--canvas-paint); background-attachment: fixed; border-block-end: 2px solid #9db4d2; }
+.expenses-panel .sticky-table-head > div,
+.expenses-panel .sticky-table-head .sticky-table-cell { background: transparent; color: var(--ink); box-shadow: none; }
+.expenses-panel .sticky-table-head .sticky-table-cell:first-child { background: var(--canvas-paint); background-attachment: fixed; }
+/* Balance the inline separator independently from the trailing schedule action. */
+#household-income-panel .income-source-heading { column-gap: 16px; row-gap: 8px; }
+#household-income-panel .income-source-heading[data-heading-inline] > .heading-meta-label::before { inset-inline-start: -8px; }
+#household-income-panel .income-source-heading > .income-schedule-icon { margin-inline-start: -8px; }
+/* The inspector is one white column with the same structural edge as Your Budget. */
+.entries-layout > #household-income-panel,
+#cash-flow-timeline > #household-income-panel { background: #fff; border-inline-start: 1px solid #c3d1e3; }
+@media (min-width: 981px) { .entries-layout > #household-income-panel:not([data-income-preview]) { box-shadow: 0 calc(-1 * var(--income-band-gap,20px)) 0 #fff; } }
+/* Entries are clean white rows; the outer inspector supplies the structural edge. */
+#household-income-panel .income-list > .income-entry { box-shadow: none; border: 0; }
+/* Calendar and settings stay inside the inspector's shared content inset. */
+#household-income-panel .income-calendar { padding: 0; margin-inline: 0; inline-size: 100%; box-sizing: border-box; }
+#household-income-panel .income-calendar .calendar-paydays { margin-inline: 0; padding-inline: 0; border: 0; }
+#household-income-panel .income-settings-panel { position: static; inset: auto; inline-size: 100%; max-inline-size: 100%; margin: 8px 0 0; padding: 8px; box-shadow: none; box-sizing: border-box; }
+#household-income-panel .income-settings-panel > button { padding-inline: 8px !important; }
+/* The disclosure belongs to the person's whole section, with its cue at the section edge. */
+#household-income-panel .income-person-wrapper > .income-group > summary { display: flex; inline-size: 100%; max-inline-size: none; padding: 8px 16px; gap: 8px; }
+.income-person-name { anchor-name: --income-person-label; max-inline-size: calc(100% - 160px); font-size: 1.125rem; line-height: 24px; font-weight: 700; overflow-wrap: anywhere; }
+#household-income-panel .income-group > summary .disclosure-glyph { order: 3; margin-inline-start: auto; flex: none; }
+@supports (left: anchor(right)) {
+ :root #household-income-panel .person-add-income[data-control] { position-anchor: --income-person-label; left: calc(anchor(right) + 8px); top: calc(anchor(center) - 18px); }
+}
+@media (max-width: 640px), (pointer: coarse) {
+ @supports (left: anchor(right)) { :root #household-income-panel .person-add-income[data-control] { top: calc(anchor(center) - 22px); } }
+}
+/* Source labels sit one level below the person, without separator rules. */
+#household-income-panel .income-source { border: 0; border-radius: 0; box-shadow: none; margin-block-start: 16px; padding-block-start: 0; }
+#household-income-panel .income-source-heading { margin-inline: 32px 16px; border: 0; }
+#household-income-panel .income-source-heading h4 { font-size: .875rem; line-height: 20px; font-weight: 600; }
+#household-income-panel .income-source-heading > .heading-meta-label::before { content: none; }
+#household-income-panel .income-source-heading { column-gap: 8px; }
+#household-income-panel .income-source-heading > .income-schedule-icon { margin-inline-start: 0; }
+#household-income-panel .payday-preview { margin-inline: 32px 16px; }
+/* Continue the inspector edge through the gutter up to the context bar. */
+@media (min-width: 981px) {
+ .entries-layout > #household-income-panel::before { content: ''; position: absolute; inset-inline-start: -1px; inset-block-end: 100%; inline-size: 1px; block-size: var(--income-band-gap,20px); background: #c3d1e3; }
+}
+@media (min-width: 981px) {
+ .entries-layout { position: relative; }
+ .entries-layout[data-income-expanded]::after { content: ''; position: absolute; inset-block: calc(-1 * var(--income-band-gap,20px)) 0; inset-inline-end: calc(21rem - 1px); inline-size: 1px; background: #c3d1e3; pointer-events: none; }
+ .entries-layout > #household-income-panel::before { content: none; }
+}
+/* Sidebar entries behave like understated list rows, not a bordered outer container. */
+.entries-layout > #household-income-panel,#cash-flow-timeline > #household-income-panel { border-inline-start: 1px solid #c3d1e3; border-inline-end: 0; }
+.entries-layout[data-income-expanded]::after { content: none; }
+@media (min-width: 981px) {
+ .entries-layout[data-income-expanded]::after { content: ''; position: absolute; inset-block: calc(-1 * var(--income-band-gap,20px)) 0; inset-inline-end: calc(21rem - 1px); inline-size: 1px; background: #c3d1e3; pointer-events: none; }
+}
+#household-income-panel .income-entry[data-payday-match] { background: #f4f7fc; box-shadow: inset 3px 0 #4c8df5,0 1px 2px #20375114; }
+/* Expanding Settings must not stretch or reposition Add Income. */
+#household-income-panel .income-source-actions,
+#household-income-panel .income-source-actions:has(.income-settings[open]) { display: grid; grid-template-columns: max-content minmax(0,1fr); align-items: start; gap: 8px; }
+#household-income-panel .income-source-actions > .income-add { justify-self: start; align-self: start; inline-size: max-content; }
+#household-income-panel .income-source-actions > .income-settings { grid-column: 2; min-inline-size: 0; }
+#household-income-panel .income-settings-panel { inline-size: var(--income-actions-width,100%); max-inline-size: none; margin-inline-start: calc(-1 * (var(--income-add-width,0px) + 8px)); padding: 8px 0; border: 0; border-radius: 0; }
+#household-income-panel .income-settings-panel > button { padding: 12px 8px !important; }
+#household-income-panel .income-settings-panel > button strong,
+#household-income-panel .income-settings-panel > button small { inline-size: 100%; text-align: start; }
+/* Settings spans both toolbar columns. The generic disclosure animation clips
+   this wider content to the narrow trigger column unless overflow is visible. */
+#household-income-panel .income-settings::details-content { overflow: visible; }
+/* Daily income tasks: one primary entry point, quiet person shortcuts, and
+   source-level recurrence. Occurrence data keeps a compact reading order. */
+#household-income-panel .income-person-name { max-inline-size: calc(100% - 104px); }
+:root #household-income-panel .person-add-income[data-control] { padding: 0 !important; min-block-size: 36px !important; block-size: 36px; }
+#household-income-panel .income-source-heading { margin-inline: 24px 16px; align-items: baseline; gap: 4px 16px; }
+#household-income-panel .income-source-heading h4 { margin: 0; }
+#household-income-panel .income-source-status { display: inline-flex; align-items: center; gap: 4px; max-inline-size: 100%; font-size: .875rem; line-height: 20px; }
+#household-income-panel .income-source-status > span { min-inline-size: 0; overflow-wrap: anywhere; }
+#household-income-panel .income-source-heading[data-heading-inline] > .income-source-status::before { content: '·'; border: 0; block-size: auto; inset-inline-start: -10px; }
+#household-income-panel .payday-preview { margin: 4px 16px 0 24px; font-size: .875rem; line-height: 20px; }
+#household-income-panel .income-source + .income-source { margin-block-start: 24px; }
+#household-income-panel .income-list { margin-block: 8px 0; }
+#household-income-panel .income-entry-title { margin: 0; font-size: .875rem; line-height: 20px; }
+#household-income-panel .income-entry-facts { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-block-start: 8px; }
+#household-income-panel .income-entry-facts .schedule-stack { margin: 0; min-inline-size: 0; }
+#household-income-panel .income-entry-facts .schedule-cell { margin: 0; padding: 0; }
+#household-income-panel .income-entry-facts .schedule-cell small { display: none; }
+#household-income-panel .income-entry-amount { margin-inline-start: auto; font-variant-numeric: tabular-nums; }
+#household-income-panel .income-entry-state { margin-block-start: 8px; }
+#household-income-panel .income-entry-state .status-actions { justify-content: flex-end; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 640px), (pointer: coarse) {
+ :root #household-income-panel .person-add-income[data-control] { min-block-size: 44px !important; block-size: 44px; }
+}
+/* Creation is a labeled action; disclosure alone owns the person header.
+   Entries keep their own visible boundaries and direct editing controls. */
+#household-income-panel .income-person-name { max-inline-size: calc(100% - 32px); }
+#household-income-panel .income-person-actions { padding: 8px 16px 16px; }
+:root #household-income-panel .person-add-income[data-control] { position: static; inset: auto; position-anchor: auto; inline-size: auto; block-size: auto; min-block-size: 36px !important; padding: 7px 8px !important; white-space: normal; text-align: start; }
+#household-income-panel .income-list > .income-entry { background: #fff; border-block: 1px solid #dce5f1; }
+#household-income-panel .income-list > .income-entry + .income-entry { border-block-start: 0; }
+#household-income-panel .income-entry-title { align-items: flex-start; gap: 8px; }
+#household-income-panel .income-entry-title strong { min-inline-size: 0; overflow-wrap: anywhere; padding-block-start: 8px; }
+#household-income-panel .income-entry-title .entry-row-actions { flex: none; margin: 0; gap: 4px; }
+/* A shaded person header establishes the group; all content shares its inset. */
+#household-income-panel .income-person-wrapper > .income-group > summary { background: #eaf0f8; border-radius: 0; padding: 12px 16px; }
+#household-income-panel .income-person-wrapper > .income-group > summary:is(:hover,:focus-visible) { background: #eaf0f8; }
+#household-income-panel .income-source { margin-block-start: 12px; }
+#household-income-panel .income-source-heading,
+#household-income-panel .income-schedule-row { margin-inline: 16px; }
+#household-income-panel .payday-preview { margin-inline: 16px; margin-block-start: 4px; }
+#household-income-panel .income-entry-facts { justify-content: flex-start; }
+#household-income-panel .income-entry-amount { margin-inline-start: 0; text-align: start; }
+#household-income-panel .income-entry-state .status-actions { justify-content: flex-start; }
+#household-income-panel .income-person-actions { padding: 8px; }
+#household-income-panel .income-source { margin-block-start: 0; }
+#household-income-panel .income-source-intro { padding: 8px 16px 16px; }
+#household-income-panel .income-source-intro .income-source-heading,
+#household-income-panel .income-source-intro .income-schedule-row { margin-inline: 0; }
+#household-income-panel .income-source-intro .income-schedule-row { margin-block-start: 8px; }
+#household-income-panel .income-source-intro .payday-preview { margin: 8px 0 0; }
+#household-income-panel .income-source .income-list { margin-block-start: 0; }
+/* Compact payday links retain touch targets; today's date matches the calendar. */
+#household-income-panel .income-calendar .calendar-paydays { display: grid; gap: 0; margin-block: 8px 0; padding-block: 0; }
+#household-income-panel .calendar-paydays > li { padding-block: 0; }
+#household-income-panel .calendar-paydays a.nav-shortcut { min-block-size: 44px; padding: 4px 8px; }
+#household-income-panel .calendar-paydays time[aria-current="date"] { background: #eaf2ff; box-shadow: inset 0 0 0 1px #7b9acb; border-radius: 4px; padding: 2px 4px; color: var(--accent-dark); }
+/* Quiet structural toggle: keyboard focus remains visible, without a resting frame. */
+:root #household-income-toggle[data-control="icon"] { border-color: transparent; box-shadow: none; }
+:root #household-income-toggle[data-control="icon"]:not(:focus-visible) { outline: none; }
+:root :is(#view-sidebar-toggle,#household-income-toggle)[data-control]:hover { background: var(--soft); box-shadow: none; }
+@media (prefers-reduced-motion: no-preference) {
+ :root :is(#view-sidebar-toggle,#household-income-toggle)[data-control] { transition: background-color 100ms var(--motion-ease), color 100ms var(--motion-ease); }
+ :root[data-sidebar-motion] :is(#view-sidebar-toggle,#household-income-toggle)[data-control] { transition: none; }
+}
+/* Income facts form stable columns rather than shifting with each date's width.
+   Cadence is supporting date text, without a redundant field label or empty row. */
+#household-income-panel .income-entry-facts { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,128px),1fr)); align-items: start; gap: 8px 16px; margin-block-start: 12px; }
+#household-income-panel .income-entry-facts .schedule-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; line-height: 24px; }
+#household-income-panel .income-entry-facts .schedule-cell small { display: block; margin: 0; font-size: .75rem; line-height: 18px; font-weight: 400; color: var(--muted); }
+#household-income-panel .income-entry-amount { min-inline-size: 0; line-height: 24px; justify-self: end; text-align: end; }
+#household-income-panel .income-entry-amount > .inline-cell { padding: 0; margin: 0; line-height: 24px; text-align: end; justify-content: flex-end; }
+#household-income-panel .income-entry-state { margin-block-start: 12px; }
+.expenses-panel .entries-table.entries-table tbody tr.timeline-row { background: transparent; }
+@media (min-width: 641px) and (pointer: fine), (min-width: 961px) {
+ .expenses-panel .entries-table.entries-table tbody tr.timeline-row > td { border-block-end: 1px solid #e1e7ef !important; }
+}
+@media (max-width: 640px), (max-width: 960px) and (pointer: coarse) {
+ .expenses-panel .entries-table.entries-table tbody tr.timeline-row { border: 0; border-block-end: 1px solid #e1e7ef; border-radius: 0; box-shadow: none; margin-block: 0; }
+}
+@media (max-width: 640px), (pointer: coarse) {
+ :root #household-income-panel .person-add-income[data-control] { min-block-size: 44px !important; padding-block: 11px !important; }
+ #household-income-panel .income-entry-title strong { padding-block-start: 12px; }
+}
+/* Fixed backgrounds inside the translated header track used a different origin.
+   Paint the pinned cell in viewport coordinates instead, matching the surrounding canvas. */
+.expenses-panel .sticky-table-head .sticky-table-cell:first-child,
+.expenses-panel .entries-table.entries-table thead th:first-child { background: var(--canvas-paint); background-attachment: scroll; background-size: 100vw 100vh; background-position: var(--header-paint-x,0px) var(--header-paint-y,0px); background-repeat: no-repeat; }
+/* Entries use the page canvas. Pinned items paint that same canvas so horizontally
+   scrolled text cannot show through them. */
+.expenses-panel .entries-table.entries-table,
+.expenses-panel .entries-table.entries-table tfoot,
+.expenses-panel .entries-table.entries-table tfoot tr,
+.expenses-panel .entries-table.entries-table tfoot :is(th,td) { background: transparent; }
+@media (min-width: 641px) and (pointer: fine), (min-width: 961px) {
+ .expenses-panel .entries-table.entries-table tbody tr.timeline-row > td:first-child { background: var(--canvas-paint); background-attachment: fixed; }
+}

@@ -8,7 +8,9 @@ export function arriveAt(target,{block='start',companions=[]}={}){
  if(!target.hasAttribute('tabindex')&&!target.matches('a[href],button,input,select,textarea,summary'))target.setAttribute('tabindex','-1');
  target.focus({preventScroll:true});
  const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- target.scrollIntoView({block,inline:'nearest',behavior:reduced?'instant':'smooth'});
+ // A sticky heading's current rectangle is not its original section position.
+ const anchor=target.matches('h3[id^="expenses-"]')?target.closest('.entry-group'):target;
+ (anchor??target).scrollIntoView({block,inline:'nearest',behavior:reduced?'instant':'smooth'});
  highlighted.forEach(node=>node.classList.add('navigation-arrival'));
  timer=setTimeout(()=>{highlighted.forEach(node=>node.classList.remove('navigation-arrival'));highlighted=[];},1800);
 }

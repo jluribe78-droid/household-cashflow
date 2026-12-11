@@ -1,6 +1,6 @@
-import {icon} from "./icons.mjs?release=1.5.0";
-import {contextualIcon} from "./action-controls.mjs?release=1.5.0";
-import { debtSummary, recordBalance, validateDebt, parseDebtSnapshot, mergeDebtSnapshot } from './debt-model.mjs';
+import {icon} from "./icons.mjs?release=1.6.0";
+import {contextualIcon} from "./action-controls.mjs?release=1.6.0";
+import { debtSummary, recordBalance, validateDebt, parseDebtSnapshot, mergeDebtSnapshot } from './debt-model.mjs?release=1.6.0';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;', '"':'&quot;',"'":'&#39;'}[c]));
 const money=(value,currency)=>value===null?'Unknown':new Intl.NumberFormat('en-US',{style:'currency',currency,currencyDisplay:'narrowSymbol',maximumFractionDigits:currency==='COP'?0:2}).format(value)+' '+currency;
 const field=(label,name,value,type='text',attrs='')=>'<label>'+label+'<input name="'+name+'" type="'+type+'" value="'+esc(value)+'" '+attrs+'></label>';
