@@ -10,7 +10,7 @@ import { restoreBudget as restore } from "./debt-model.mjs?release=1.6.0";
 import { createDebtTracker } from "./debt-ui.mjs?release=1.6.0";
 import { positionTooltip } from "./tooltip-placement.mjs?release=1.6.0";
 import { emptyFilters, filterCount, sortOptions, tableView } from "./table-view.mjs?release=1.6.0";
-import { contextualIcon, dismissActionTooltip, mountActionTooltips } from "./action-controls.mjs?release=1.6.3";
+import { contextualIcon, dismissActionTooltip, mountActionTooltips } from "./action-controls.mjs?release=1.6.4";
 import { cashShortfalls } from "./cash-explanation.mjs?release=1.6.0";
 import { enhanceDateFields } from "./date-picker.mjs?release=1.6.0";
 import { calendarWeeks, entryStatus } from "../v2-d/month-calendar.mjs";
