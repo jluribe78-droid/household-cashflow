@@ -1,5 +1,11 @@
 # Releases
 
+## v1.6.4 · December 12, 2026
+
+Fixes action tooltips being discarded when hovering a different control soon after a click. Removes the global click cooldown and limits pointer dismissal to the clicked sidebar toggle. Moving a sidebar no longer blocks the other toggle until an unnecessary exit/re-entry. Help entered during motion is scheduled again when the transition settles. The clicked toggle still stays quiet until an intentional pointer exit, and keyboard help remains available.
+
+No ledger, saved budget, normal sync or backup-format changes.
+
 ## v1.6.3 · December 11, 2026
 
 Replaces competing sidebar width, height and JavaScript button animations with a shared View Transition. Layout updates once while browser snapshots carry the 220 ms motion. The same controls stay in the DOM, left navigation and Household Income push content into their final responsive layout, interrupted toggles converge on the latest choice, and Reduced Motion (or browsers without View Transitions) switches immediately.
