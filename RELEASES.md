@@ -1,5 +1,9 @@
 # Releases
 
+## v1.6.1 · December 11, 2026
+
+Fixes Settings menus being covered by the sticky Budget Period bar. Sign-in, backup and payment-method actions now receive pointer interaction above the period bar. Verified actual click hit testing and sign-in dialog access at desktop/mobile widths. Storage, authentication, cloud sync and financial data are unchanged.
+
 ## v1.6.0 · December 11, 2026
 
 Adds in-place view navigation and a shared sticky Your Budget period bar. Both sidebars use one persistent trigger, responsive reflow and coordinated motion with Reduced Motion support. Sidebar tooltips are suppressed while moving; the income trigger follows its live destination, and sticky table headers reuse their elements during resizing.
