@@ -1,4 +1,4 @@
-import {sidebarMotion} from './panel-motion.mjs?release=1.6.0';
+import {sidebarMotion} from './panel-motion.mjs?release=1.6.2';
 // View navigation is independent of the income inspector; neither changes ledger state.
 const chromeIcon=collapse=>'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="'+(collapse?'M3 5h13M3 12h11M3 19h13M22 7l-5 5 5 5':'M10 5h11M12 12h9M10 19h11M3 7l5 5-5 5')+'"/></svg>';
 export const incomePanelIcon=expanded=>'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M15 4v16"/>'+(expanded?'<path d="M18 8v8"/>':'')+'</svg>';

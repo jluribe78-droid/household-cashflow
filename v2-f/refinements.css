@@ -739,3 +739,21 @@ body[data-navigation-pinned] #view::before { background: #fff; }
 @media (min-width: 641px) and (pointer: fine), (min-width: 961px) {
  .expenses-panel .entries-table.entries-table tbody tr.timeline-row > td:first-child { background: var(--canvas-paint); background-attachment: fixed; }
 }
+
+/* Overview: section rules and restrained surfaces separate peer information. */
+.overview-layout .overview-section { border-block-start: 1px solid #d3dfed; padding-block-start: 24px; }
+.overview-layout .overview-currency,.overview-layout .review-card { background: rgb(255 255 255 / 72%); border: 1px solid #dbe4ef; padding: 16px; border-radius: 8px; }
+@media (max-width: 760px) {
+ .overview-layout .overview-section { padding-block-start: 16px; }
+ .overview-layout .overview-cards,.overview-layout .review-grid { gap: 16px; }
+}
+
+/* Use one width transition across every desktop breakpoint. Keep the closing
+   track until its content fades; otherwise its padding imposes a final snap. */
+@media (min-width: 981px) and (prefers-reduced-motion: no-preference) {
+ .entries-layout { transition: grid-template-columns 200ms var(--motion-ease), column-gap 200ms var(--motion-ease); }
+ .entries-layout > #household-income-panel { overflow-x: clip; }
+}
+
+/* Prevent browser scroll anchoring from fighting deliberate panel reflow. */
+.entries-layout { overflow-anchor: none; }
