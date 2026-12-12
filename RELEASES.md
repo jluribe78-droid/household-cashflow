@@ -1,5 +1,13 @@
 # Releases
 
+## v1.6.3 · December 11, 2026
+
+Replaces competing sidebar width, height and JavaScript button animations with a shared View Transition. Layout updates once while browser snapshots carry the 220 ms motion. The same controls stay in the DOM, left navigation and Household Income push content into their final responsive layout, interrupted toggles converge on the latest choice, and Reduced Motion (or browsers without View Transitions) switches immediately.
+
+Pointer help and hover fill on sidebar toggles remain dismissed after clicking until a physical pointer exit/re-entry; layout-generated hover events cannot rearm them. Keyboard focus remains visible. Verified responsive reversal, no tooltip reopening after 1.5 seconds, rearmed help after deliberate pointer movement, and only one or two ledger resize observations during a transition.
+
+No financial data, ledger calculations, normal sync, authentication or backup format changed. The separate read-only budget check remains available.
+
 ## v1.6.2 · December 11, 2026
 
 Fixes Household Income panel motion across desktop breakpoints and removes the mobile padding snap at collapse. The existing toggle follows its destination without negative animation progress; Reduced Motion and interrupted reversals remain supported. Action tooltips wait 500 ms, cancel on pointer exit, and stay dismissed after clicks while retaining keyboard help.
