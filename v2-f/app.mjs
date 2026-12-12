@@ -1,3 +1,5 @@
+import {mobileExpenseItems,mobileExpenseChange,updateExpenseCredit} from './mobile-expense-model.mjs?release=1.7.0';
+import {createMobileExpenses} from './mobile-expenses-ui.mjs?release=1.7.0';
 import {transitionSidebar,stopPanelMotion} from "./panel-motion.mjs?release=1.6.3";
 import {illustratedHelp} from "./illustrated-help.mjs?release=1.6.0";
 import {mountBudgetPeriod} from "./budget-period.mjs?release=1.6.0";
@@ -26,6 +28,8 @@ import {validatePostingChange, reviewMonth, monthCsv} from "../v2-d/ledger.mjs?p
 import {blank,row,id,report,canSkipRemittance,draftMonth,nextMonth,netEstimate,applyScenario,schedules,currencies,generated,occurrences,incomeGroups,incomeSource,incomeSources,incomePerson,markerCadence,seedSpouseForecast,backupPaycheckEstimate,refreshSchoolEstimates,usesSchoolCalendar} from "../v2-d/model.mjs?preview=monthly-funding-decision";
 import syncConfig from "../v2-d/sync-config.mjs";
 const $=id=>document.getElementById(id);
+const phoneLayout=matchMedia("(max-width: 640px)");
+let mobileFullBudget=false;
 const shortfallDemo=new URLSearchParams(location.search).get("demo")==="shortfall";
 // Continue the production ledger in place; preview fixtures never replace it.
 const key="household-budget-v2-option-d";
@@ -122,7 +126,7 @@ const paymentGroups=cc=>cc==="COP"?
 const canCorrectCoverage=r=>r.kind==="expense"&&!r.cardPlan?.posted&&
  !(r.actual!==null&&state.months[(r.actualDate||r.due).slice(0,7)]?.closed);
 const keys=()=>Object.keys(state.months).sort();
-month=keys()[0];
+month=phoneLayout.matches&&state.months[localDay().slice(0,7)]?localDay().slice(0,7):keys()[0];
 let noticeTimer;
 function dismissNotice(){
  clearTimeout(noticeTimer);
@@ -270,7 +274,7 @@ function setupSync(){
    const next=restore(budget);
    try{localStorage.setItem(key,JSON.stringify(next));}catch{return false;}
    state=next;selected=[];
-   if(!state.months[month])month=keys()[0];
+   if(!state.months[month])month=phoneLayout.matches&&state.months[localDay().slice(0,7)]?localDay().slice(0,7):keys()[0];
    render();
    return true;
   },
@@ -283,6 +287,7 @@ function setupSync(){
    const text=!result.signedIn?"Sign in":result.state==="ready"?"Upload budget":
     result.state==="conflict"?"Review sync":"Sign out";
    if(control.textContent!==text)control.textContent=text;
+   mobileExpenses.updateSync();
   }
  });
  area.hidden=false;
@@ -451,8 +456,20 @@ const headingPairsObserver=new ResizeObserver(entries=>{
   pair.toggleAttribute("data-heading-inline",heading.height>0&&label.height>0&&label.top<heading.bottom&&label.bottom>heading.top);
  }
 });
+const mobileExpenses=createMobileExpenses({
+ items:()=>mobileExpenseItems(state,month),period:()=>month,periods:keys,today:localDay,closed:()=>Boolean(state.months[month]?.closed),
+ onMonth:period=>{month=period;render();},onAdd:cc=>mobileEntry('add',null,month,cc),
+ onClear:(entryId,sourceMonth)=>mobileEntry('clear',entryId,sourceMonth),onEdit:(entryId,sourceMonth)=>mobileEntry('edit',entryId,sourceMonth),
+ onFull:()=>{mobileFullBudget=true;render();window.scrollTo(0,0);},onSync:()=>$("sync-control").click(),onExport:downloadBudget
+});
+phoneLayout.addEventListener('change',()=>render());
+$("mobile-return").onclick=()=>{mobileFullBudget=false;render();window.scrollTo(0,0);};
 const debtTracker=createDebtTracker({budget:()=>state,form,notify,today:localDay,dismissTooltip:dismissActionTooltip,activity:name=>{entryQuery=name;tableFilters=emptyFilters();tableSort="date-asc";tab="Entries";render();$("entry-search")?.focus();}});
 function render(){
+ const mobileActive=Boolean(month)&&phoneLayout.matches&&!mobileFullBudget;
+ document.body.toggleAttribute("data-mobile-expenses",mobileActive);
+ $("mobile-workspace").hidden=!mobileActive;
+ $("mobile-return").hidden=!(month&&phoneLayout.matches&&mobileFullBudget);
  dismissActionTooltip();
  cancelIncomeExit();
  headingPairsObserver.disconnect();
@@ -489,6 +506,9 @@ function render(){
  $("opening-balances").innerHTML='<div class="opening-summary" role="group" aria-labelledby="opening-title"><div class="opening-heading heading-meta"><span class="opening-label"><span class="month-state" id="opening-title">Opening balances</span>'+entryHelp("Opening balances",monthHelp)+'</span>'+
  (openingStatus||m.closed?'<span class="opening-state-labels heading-meta-label">'+(openingStatus?'<span class="opening-status">'+openingStatus+'</span>':"")+
   (m.closed?'<span class="month-state">Month closed</span>':"")+'</span>':"")+'</div><dl class="opening-values">'+openingAmounts+'</dl><div class="opening-reference"><a href="'+trmSource+'" target="_blank" rel="noopener noreferrer">Reference rate (TRM)</a><span id="opening-reference-value"></span></div></div>';
+ if(mobileActive){
+  $("view").replaceChildren();mobileExpenses.mount($("mobile-workspace"));return;
+ }
  $("view").innerHTML= (m.closed&&typeof m.closingNote==="string"?'<p class="muted">Closing note: '+esc(m.closingNote)+'</p>':"")+sidebarMarkup(tabs)+'<div class="view-content">'+
  ({Overview:()=>overview(m,summary),Entries:()=>entries(m,allReports),"Credit & debt":()=>debtTracker.markup(),"Category budgets":()=>categories(m,allReports),"Income scenarios":()=>scenarios(m,summary)})[tab]()+'</div>';
  if(tab==="Credit & debt")debtTracker.mount();
@@ -1490,16 +1510,45 @@ function removal(r){
   }
  };
 }
-function updateExpenseCredit(previous,next){
- const card=next.cardPlan;
- if(next.kind!=="expense"||!card||card.due)return;
- const oldAmount=previous.actual??previous.plan;
- const amount=next.actual??next.plan;
- if(amount===oldAmount&&next.actual===previous.actual)return;
- const full=card.fullExpense??(oldAmount>0&&(previous.cardPlan?.charge??card.charge)>=oldAmount);
- const appliesToPosted=next.actual!==null&&previous.actual===null?true:card.appliesToPosted;
- next.cardPlan={...card,fullExpense:full,appliesToPosted,
-  charge:amount>0?(full?amount:Math.min(card.charge,amount)):card.charge};
+function mobileEntry(mode,entryId,sourceMonth=month,cc='USD'){
+ const original=entryId?state.months[sourceMonth]?.rows.find(r=>r.id===entryId):null;
+ if(entryId&&!original)return;
+ const clear=mode==='clear',alreadyPosted=original?.actual!==null&&original?.actual!==undefined&&Boolean(original?.actualDate);
+ const currency=original?.cc??cc,sourceClosed=state.months[sourceMonth]?.closed;
+ if(sourceClosed){notify('Month is closed','Open Full budget to review or reopen this month.');return;}
+ const date=clear?(original.actualDate||localDay()):original?(alreadyPosted?original.actualDate:original.due):(month===localDay().slice(0,7)?localDay():month+'-01');
+ let storageBefore;try{if(!shortfallDemo)storageBefore=localStorage.getItem(key);}catch{}
+ form(clear?'Mark as cleared':original?'Edit expense':'Add expense',
+  '<p class="mobile-form-context">'+esc(clear?original.name+' · Planned '+cash(original.plan,currency):monthName(month))+'</p>'+
+  '<div class="mobile-money-fields">'+input('Amount','amount',original?(original.actual??original.plan):'','text','inputmode="decimal" autocomplete="off" required')+
+  '<label>Currency<select name="cc"'+(original?' disabled':'')+'>'+options(currencies,currency)+'</select></label></div>'+
+  (clear?'':input('What was it for?','name',original?.name??'','text','required maxlength="200" autocomplete="off"'))+
+  '<label>Paid with<select name="payment"'+(original&&!canCorrectCoverage(original)?' disabled':'')+'>'+coverageOptions(currency,original?.cardPlan?.name??'Cash',original?.cardPlan?.name)+'</select></label>'+
+  input(clear||alreadyPosted?'Posted date':'Date','date',date,'date','required'+(clear||alreadyPosted?' max="'+localDay()+'"':''))+
+  (!original?'<label class="mobile-already-cleared"><input type="checkbox" name="cleared"> Already cleared</label><p class="mobile-form-hint">Leave off until it posts. Clear existing bills rather than adding them again.</p>':'')+
+  (!clear?'<details><summary>More details</summary>'+'<label>Note<textarea name="note" rows="3" maxlength="'+noteLimit+'">'+esc(original?.memo??'')+'</textarea></label>'+'</details>':'')+
+  '<p class="mobile-form-hint">'+(clear?'Use the actual posted amount and date. This records the expense; it does not send a payment.':'One-time entry. For schedules or other planning options, use Full budget.')+'</p>',()=>{},clear?'Confirm cleared':original?'Save changes':'Add expense');
+ const dialog=$("dialog"),node=dialog.querySelector('form');node.classList.add('mobile-expense-form');
+ const fields=node.elements;
+ fields.cc.onchange=()=>{fields.payment.innerHTML=coverageOptions(fields.cc.value,'Cash');};
+ if(fields.cleared)fields.cleared.onchange=()=>{fields.date.max=fields.cleared.checked?localDay():'';fields.date.closest('label').firstChild.textContent=fields.cleared.checked?'Posted date':'Date';};
+ let submitted=false;
+ node.onsubmit=e=>{
+  e.preventDefault();if(submitted)return;
+  const submit=node.querySelector('[type="submit"]');submit.disabled=true;
+  try{
+   if(!shortfallDemo&&storageBefore!==undefined&&localStorage.getItem(key)!==storageBefore)throw Error('The budget changed in another tab. Your draft is still here. Download a backup and review the latest copy before saving.');
+   const data=new FormData(node),result=mobileExpenseChange(state,{mode,period:month,sourceMonth,entryId,values:{cc:data.get('cc')??currency,name:data.get('name'),amount:data.get('amount'),payment:data.get('payment')??original?.cardPlan?.name??'Cash',date:data.get('date'),cleared:data.has('cleared'),note:data.get('note')??original?.memo},today:localDay()});
+   const before=state;state=result.budget;
+   if(!save()){state=before;throw Error('Could not save on this device. Your form is still here; free up storage or download a backup before retrying.');}
+   submitted=true;
+   const changed=state.months[result.sourceMonth].rows.find(r=>r.id===result.entryId);
+   mobileExpenses.saved(changed.actual!==null&&Boolean(changed.actualDate));
+   dialog.close();render();void sync?.reconcile();
+   notify(clear?'Expense cleared':original?'Expense updated':'Expense added','Saved on this device. Check the sync indicator for online status.','success');
+  }catch(error){$("form-error").textContent=error.message;submit.disabled=false;}
+ };
+ fields.amount.focus();fields.amount.select();
 }
 function clearEntry(r,side){
  const m=state.months[month];

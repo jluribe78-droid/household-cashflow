@@ -1,0 +1,52 @@
+#mobile-workspace,#mobile-return{display:none}
+@media(max-width:640px){
+ body[data-mobile-expenses]{background:#fff}
+ body[data-mobile-expenses]>.app-header,body[data-mobile-expenses]>#budget-period-bar,body[data-mobile-expenses] #view,body[data-mobile-expenses]>#back-to-top{display:none!important}
+ body[data-mobile-expenses]>main{padding:0;margin:0;max-width:none}
+ body[data-mobile-expenses] #mobile-workspace{display:block;max-width:480px;margin:auto;padding:0 20px calc(100px + env(safe-area-inset-bottom));min-height:100dvh}
+ body[data-mobile-expenses] #shortfall-demo{margin:8px 12px}
+ #mobile-workspace .mobile-expenses-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:20px 0 12px;background:linear-gradient(145deg,#eaf1fc,#fff)}
+ .mobile-expenses-heading p{margin:0;font-size:13px;color:var(--muted)}.mobile-expenses-heading h1{font-size:28px;line-height:36px;margin:4px 0 0}
+ .mobile-more{position:relative}.mobile-more>summary{min-height:44px;display:flex;align-items:center;padding:8px 12px;color:var(--accent-dark);font-size:14px;cursor:pointer;list-style:none}.mobile-more>summary::-webkit-details-marker{display:none}
+ .mobile-more>div{position:absolute;right:0;top:100%;min-width:200px;max-width:calc(100vw - 40px);padding:8px;background:white;border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px #17263518;z-index:50}
+ .mobile-more button{display:block;width:100%;min-height:44px;text-align:left;border:0;background:white;color:var(--accent-dark);padding:10px 12px;font-size:14px}
+ .mobile-period{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px;padding-bottom:8px}.mobile-period>label{grid-column:1/-1;font-size:12px;margin:0;color:var(--muted)}
+ #mobile-period{min-height:44px;width:100%;font-size:16px!important;padding:8px 12px!important}.mobile-period>[data-mobile-sync]{font-size:12px;max-width:110px;overflow-wrap:anywhere;color:var(--muted)}.mobile-period>[data-sync-state="synced"]{color:var(--income)}
+ .mobile-expense-tabs{display:flex;border-bottom:1px solid var(--line);gap:8px;margin:8px 0 16px}.mobile-expense-tabs button{flex:1;min-height:48px;border:0;border-bottom:3px solid transparent;background:transparent;color:var(--muted);border-radius:0;font-size:16px;font-weight:600}.mobile-expense-tabs [aria-pressed="true"]{border-bottom-color:var(--accent);color:var(--accent-dark)}.mobile-expense-tabs span{font-size:13px;margin-left:4px}
+ .mobile-search-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0)}#mobile-expense-search{width:100%;min-height:48px;padding:10px 12px;font:inherit;font-size:16px;border:1px solid var(--line);border-radius:8px;background:#fafcff;box-sizing:border-box}
+ .mobile-currency-filter{display:flex;gap:4px;margin-top:8px}.mobile-currency-filter button{font-size:14px;min-height:44px;padding:8px 12px;border:0;border-radius:8px;background:transparent;color:var(--accent-dark)}.mobile-currency-filter [aria-pressed="true"]{background:var(--soft)}
+ .mobile-list-note,.mobile-closed{font-size:13px;color:var(--muted);margin:12px 0 16px}.mobile-closed{background:#fff2d9;padding:12px}
+ .mobile-date-group{font-family:var(--font-body,Inter),sans-serif;font-size:14px;margin:24px 0 4px;color:var(--muted)}
+ .mobile-expense-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;column-gap:12px;row-gap:4px;padding:16px 0;border-bottom:1px solid var(--line)}.mobile-expense-row>strong{font-size:16px;line-height:24px;overflow-wrap:anywhere}.mobile-expense-amount{text-align:right;font-size:16px;line-height:24px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}.mobile-expense-row>small{align-self:center;grid-column:1;grid-row:2;font-size:13px;color:var(--muted);line-height:20px;overflow-wrap:anywhere}.mobile-expense-row>button{grid-column:2;grid-row:2;min-height:44px!important;min-width:64px;justify-self:end}.mobile-locked{grid-column:2;grid-row:2;align-self:center;font-size:12px;color:var(--muted)}
+ .mobile-empty{padding:24px 0}.mobile-empty h3{font-size:20px}.mobile-empty p{color:var(--muted)}
+ .mobile-add-bar{position:fixed;bottom:0;left:max(0px,calc((100vw - 480px)/2));width:min(100%,480px);box-sizing:border-box;padding:12px 20px calc(12px + env(safe-area-inset-bottom));background:#fffffff5;border-top:1px solid var(--line);z-index:12}
+ .mobile-add-bar>button{width:100%;min-height:48px!important;font-size:16px!important}
+ #mobile-return:not([hidden]){display:block;margin:12px 16px;min-height:44px}
+ #dialog:has(.mobile-expense-form){width:100%;max-width:none;height:100dvh;max-height:100dvh;margin:0;padding:0;border:0;border-radius:0;box-sizing:border-box;overflow:auto}
+ #dialog .mobile-expense-form{padding:16px 20px calc(20px + env(safe-area-inset-bottom));margin:0;display:block;box-sizing:border-box;max-width:480px;margin-inline:auto}
+ .mobile-expense-form>.dialog-heading{position:sticky;top:0;background:white;z-index:2;padding:4px 0 12px;margin:0 0 12px}.mobile-expense-form>.dialog-heading h2{font-size:22px;line-height:28px}.mobile-expense-form .dialog-body{padding:0;margin:0;overflow:visible;max-height:none}
+ .mobile-expense-form label{display:grid;gap:8px;margin-block:16px;font-size:16px}.mobile-expense-form input:not([type="checkbox"]),.mobile-expense-form select,.mobile-expense-form textarea{box-sizing:border-box;width:100%;min-height:48px;font-size:16px!important;line-height:24px;padding:10px 12px}
+ .mobile-money-fields{display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:12px}.mobile-expense-form .mobile-money-fields [name="amount"]{font-size:28px!important;line-height:36px;font-variant-numeric:tabular-nums}.mobile-expense-form .mobile-money-fields select{min-height:58px}
+ .mobile-expense-form label.mobile-already-cleared{display:flex;align-items:center;gap:12px;min-height:44px;margin-bottom:0}.mobile-already-cleared input{width:22px;height:22px}.mobile-form-hint{font-size:12px;color:var(--muted)}.mobile-expense-form .dialog-actions{position:sticky;bottom:0;background:white;padding:12px 0;margin:0;border:0;display:block}.mobile-expense-form .dialog-save{display:flex;gap:8px}.mobile-expense-form [type="submit"]{flex:1;min-height:48px!important}
+ body[data-mobile-expenses] #notice{max-width:calc(100vw - 24px);left:12px;right:12px;top:auto!important;bottom:calc(88px + env(safe-area-inset-bottom));z-index:25}
+}
+/* Scope the companion surface so inherited desktop panel/control rules cannot change its geometry. */
+@media(max-width:640px){
+ body[data-mobile-expenses] #mobile-workspace{border:0;border-radius:0;background:white;margin-block:0}
+ #mobile-workspace .mobile-expenses-heading{flex-direction:row;align-items:center;text-align:left;border:0;border-radius:0;margin:0;min-height:0}
+ #mobile-workspace .mobile-expenses-heading>div{flex:1}
+ #mobile-workspace .mobile-more{margin:0}
+ #mobile-workspace .mobile-more>summary{min-height:44px;padding:8px 12px}
+ #mobile-workspace .mobile-more>summary>.disclosure-glyph{display:none}
+ #mobile-workspace .mobile-more button{justify-content:flex-start;min-block-size:44px!important}
+ #mobile-workspace .mobile-expense-tabs{flex-wrap:nowrap;gap:8px}
+ #mobile-workspace .mobile-expense-tabs button{min-block-size:48px!important;border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;color:var(--muted);font-size:16px!important}
+ #mobile-workspace .mobile-expense-tabs [aria-pressed="true"]{border-bottom-color:var(--accent);color:var(--accent-dark)}
+ #mobile-workspace .mobile-currency-filter button{border:0;min-block-size:44px!important;background:transparent;font-size:14px!important}
+ #mobile-workspace .mobile-currency-filter [aria-pressed="true"]{background:var(--soft)}
+ #mobile-workspace .mobile-expense-row>button{min-block-size:44px!important}
+ #mobile-workspace .mobile-add-bar>button{min-block-size:48px!important}
+ #mobile-workspace .mobile-date-group{font-family:Inter,sans-serif;font-weight:600}
+ body[data-mobile-expenses] #notice{position:fixed;margin:0;transform:none;inline-size:auto}
+ #dialog .mobile-expense-form .dialog-save [type="submit"]{min-block-size:48px!important}
+}
