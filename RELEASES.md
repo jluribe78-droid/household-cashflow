@@ -1,5 +1,15 @@
 # Releases
 
+## v1.6.2 · December 11, 2026
+
+Fixes Household Income panel motion across desktop breakpoints and removes the mobile padding snap at collapse. The existing toggle follows its destination without negative animation progress; Reduced Motion and interrupted reversals remain supported. Action tooltips wait 500 ms, cancel on pointer exit, and stay dismissed after clicks while retaining keyboard help.
+
+Overview now separates cards with restrained surfaces and outlines, and sections with subtle inset-aligned rules and consistent spacing.
+
+Adds a separate read-only online-budget checker under Budget Settings. It authenticates temporarily, reads the saved cloud budget, compares it with the browser copy, and offers separate downloads. It never runs reconciliation, uploads budget data, restores either copy, or stores its temporary login. Existing normal sync and ledger calculations are unchanged.
+
+Includes a manual release and recovery guide. Automated checks cover responsive layout, sidebar reversal and Reduced Motion, pointer/keyboard tooltip behavior, ledger regressions, and read-only budget verification.
+
 ## v1.6.1 · December 11, 2026
 
 Fixes Settings menus being covered by the sticky Budget Period bar. Sign-in, backup and payment-method actions now receive pointer interaction above the period bar. Verified actual click hit testing and sign-in dialog access at desktop/mobile widths. Storage, authentication, cloud sync and financial data are unchanged.
