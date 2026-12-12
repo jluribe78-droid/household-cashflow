@@ -757,3 +757,25 @@ body[data-navigation-pinned] #view::before { background: #fff; }
 
 /* Prevent browser scroll anchoring from fighting deliberate panel reflow. */
 .entries-layout { overflow-anchor: none; }
+
+/* Shared sidebar motion: one layout change, compositor snapshots, no competing
+   width/height transitions and no JS that moves the button every frame. */
+#view,.entries-layout { transition: none !important; }
+:root { view-transition-name: none; }
+::view-transition { pointer-events: none; }
+::view-transition-group(*) { animation-duration: 220ms; animation-timing-function: cubic-bezier(.2,0,0,1); }
+::view-transition-old(*),::view-transition-new(*) { animation-duration: 220ms; animation-timing-function: cubic-bezier(.2,0,0,1); }
+::view-transition-group(budget-income-toggle),::view-transition-group(budget-navigation-toggle) { z-index: 2; }
+::view-transition-old(budget-income-toggle),::view-transition-old(budget-navigation-toggle) { display: none; }
+::view-transition-new(budget-income-toggle),::view-transition-new(budget-navigation-toggle) { animation: none; height: 100%; }
+@keyframes sidebar-snapshot-enter { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes sidebar-snapshot-exit { to { opacity: 0; transform: translateX(12px); } }
+::view-transition-new(budget-income):only-child { animation-name: sidebar-snapshot-enter; }
+::view-transition-old(budget-income):only-child { animation-name: sidebar-snapshot-exit; }
+@keyframes navigation-snapshot-enter { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes navigation-snapshot-exit { to { opacity: 0; transform: translateX(-12px); } }
+::view-transition-new(budget-navigation):only-child { animation-name: navigation-snapshot-enter; }
+::view-transition-old(budget-navigation):only-child { animation-name: navigation-snapshot-exit; }
+:root :is(#household-income-toggle,#view-sidebar-toggle)[data-pointer-dismissed]:not(:focus-visible),
+:root[data-sidebar-motion] :is(#household-income-toggle,#view-sidebar-toggle):not(:focus-visible) { background: transparent !important; box-shadow: none; }
+@media (prefers-reduced-motion: reduce) { ::view-transition-group(*),::view-transition-old(*),::view-transition-new(*) { animation-duration: 0s; } }

@@ -1,8 +1,8 @@
-import {captureControl,settleControl,revealPanel,collapsePanel,stopPanelMotion} from "./panel-motion.mjs?release=1.6.2";
+import {transitionSidebar,stopPanelMotion} from "./panel-motion.mjs?release=1.6.3";
 import {illustratedHelp} from "./illustrated-help.mjs?release=1.6.0";
 import {mountBudgetPeriod} from "./budget-period.mjs?release=1.6.0";
 import {mountBackToTop} from "./back-to-top.mjs?release=1.6.0";
-import {sidebarMarkup,mountViewSidebar,viewIcon,incomePanelIcon} from "./view-sidebar.mjs?release=1.6.2";
+import {sidebarMarkup,mountViewSidebar,viewIcon,incomePanelIcon} from "./view-sidebar.mjs?release=1.6.3";
 import {icon} from "./icons.mjs?release=1.6.0";
 import {enhanceControls,observeControls} from "./control-system.mjs?release=1.6.0";
 import { navigationIcon, arriveAt } from "./navigation.mjs?release=1.6.0";
@@ -10,7 +10,7 @@ import { restoreBudget as restore } from "./debt-model.mjs?release=1.6.0";
 import { createDebtTracker } from "./debt-ui.mjs?release=1.6.0";
 import { positionTooltip } from "./tooltip-placement.mjs?release=1.6.0";
 import { emptyFilters, filterCount, sortOptions, tableView } from "./table-view.mjs?release=1.6.0";
-import { contextualIcon, dismissActionTooltip, mountActionTooltips } from "./action-controls.mjs?release=1.6.2";
+import { contextualIcon, dismissActionTooltip, mountActionTooltips } from "./action-controls.mjs?release=1.6.3";
 import { cashShortfalls } from "./cash-explanation.mjs?release=1.6.0";
 import { enhanceDateFields } from "./date-picker.mjs?release=1.6.0";
 import { calendarWeeks, entryStatus } from "../v2-d/month-calendar.mjs";
@@ -672,7 +672,6 @@ function positionIncomePanel(){
  const control=$("household-income-toggle");
  const destination=incomeExpanded?panel.querySelector('.income-panel-heading'):layout.querySelector('.expenses-toolbar-box > .split-head > .actions');
  const moved=control.parentElement;
- const before=destination&&moved!==destination?captureControl(control):null;
  if(wideIncomeLayout.matches){if(layout.lastElementChild!==panel)layout.append(panel);}
  else {const toolbar=$("expenses-toolbar");if(toolbar.nextElementSibling!==panel)toolbar.after(panel);}
  layout.toggleAttribute("data-income-expanded",incomeExpanded);
@@ -684,19 +683,16 @@ function positionIncomePanel(){
  if(control.dataset.expanded!==String(incomeExpanded)){control.innerHTML=incomePanelIcon(incomeExpanded);control.dataset.expanded=String(incomeExpanded);}
  panel.hidden=!incomeExpanded&&!incomeClosing;
  syncIncomeActions(panel);
- if(destination&&moved!==destination)settleControl(control,before);
 }
-const reduceIncomeMotion=matchMedia("(prefers-reduced-motion: reduce)");
-let incomeExit;
-function cancelIncomeExit(){clearTimeout(incomeExit);incomeExit=undefined;stopPanelMotion();incomeClosing=false;}
+function cancelIncomeExit(){stopPanelMotion();incomeClosing=false;}
 function closeIncomePanel(panel){
- if(!panel||panel.hidden)return;
- cancelIncomeExit();incomeExpanded=false;incomeClosing=!reduceIncomeMotion.matches;positionIncomePanel();
- const finish=()=>{incomeClosing=false;positionIncomePanel();};
- if(incomeClosing)collapsePanel(panel,finish);else finish();
- $("household-income-toggle").focus({preventScroll:true});
+ if(!panel)return;
+ incomeExpanded=false;incomeClosing=false;
+ transitionSidebar('income',()=>{
+  positionIncomePanel();
+  $("household-income-toggle").focus({preventScroll:true});
+ });
 }
-reduceIncomeMotion.addEventListener("change",()=>{if(reduceIncomeMotion.matches&&incomeClosing){cancelIncomeExit();positionIncomePanel();}});
 wideIncomeLayout.addEventListener("change",positionIncomePanel);
 const collapsedIncome=new Set();
 const densities=["Airy","Standard","Compact"];
@@ -2146,11 +2142,11 @@ document.addEventListener("click",e=>{
   if(incomeExpanded){
    closeIncomePanel($("household-income-panel"));
   }else{
-   cancelIncomeExit();
    incomeExpanded=true;
-   positionIncomePanel();
-   revealPanel($("household-income-panel"));
-   $("household-income-toggle").focus({preventScroll:true});
+   transitionSidebar('income',()=>{
+    positionIncomePanel();
+    $("household-income-toggle").focus({preventScroll:true});
+   });
   }
   return;
  }

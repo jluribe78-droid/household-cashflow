@@ -1,4 +1,4 @@
-import {sidebarMotion} from './panel-motion.mjs?release=1.6.2';
+import {transitionSidebar} from './panel-motion.mjs?release=1.6.3';
 // View navigation is independent of the income inspector; neither changes ledger state.
 const chromeIcon=collapse=>'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square" aria-hidden="true"><path d="'+(collapse?'M3 5h13M3 12h11M3 19h13M22 7l-5 5 5 5':'M10 5h11M12 12h9M10 19h11M3 7l5 5-5 5')+'"/></svg>';
 export const incomePanelIcon=expanded=>'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M15 4v16"/>'+(expanded?'<path d="M18 8v8"/>':'')+'</svg>';
@@ -11,12 +11,11 @@ export const sidebarMarkup=items=>{
  const accounts=buttons.filter(b=>b.dataset.tab==='Credit & debt').map(b=>b.outerHTML).join('');
  return '<aside id="view-sidebar" aria-label="Your budget navigation" hidden><nav aria-label="Budget views"><div class="view-navigation-group" role="group" aria-labelledby="monthly-navigation-label"><h3 id="monthly-navigation-label">Monthly planning</h3>'+monthly+'</div><div class="view-navigation-group" role="group" aria-labelledby="accounts-navigation-label"><h3 id="accounts-navigation-label">Accounts</h3>'+accounts+'</div></nav></aside>';
 };
-let expanded=false,closing=false,motion;
-const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+let expanded=false;
 function place(){
  const panel=document.getElementById('view-sidebar'),toggle=document.getElementById('view-sidebar-toggle');
  if(!panel||!toggle)return;
- panel.hidden=!expanded&&!closing;
+ panel.hidden=!expanded;
  panel.removeAttribute('data-preview');
  document.body.toggleAttribute('data-navigation-pinned',expanded);
  const label=expanded?'Collapse navigation':'Show navigation';
@@ -25,17 +24,11 @@ function place(){
 }
 function toggleNavigation(){
  const panel=document.getElementById('view-sidebar');if(!panel)return;
- const from=panel.hidden?0:panel.getBoundingClientRect().height;
- const opacity=panel.hidden?0:getComputedStyle(panel).opacity;
- motion?.cancel();motion=undefined;
- expanded=!expanded;closing=!expanded&&!reduced.matches;
- sidebarMotion('navigation',!reduced.matches);place();
- if(reduced.matches){closing=false;place();return;}
- const compact=matchMedia('(max-width: 980px)').matches;
- const end=expanded?panel.getBoundingClientRect().height:0;
- motion=panel.animate(compact?[{height:from+'px',opacity,overflow:'clip'},{height:end+'px',opacity:expanded?1:0,overflow:'clip'}]:[{opacity},{opacity:expanded?1:0}],{duration:200,easing:'cubic-bezier(.2,0,.38,.9)'});
- motion.onfinish=()=>{motion=undefined;closing=false;place();sidebarMotion('navigation',false);};
- if(!expanded)document.getElementById('view-sidebar-toggle').focus({preventScroll:true});
+ expanded=!expanded;
+ transitionSidebar('navigation',()=>{
+  place();
+  document.getElementById('view-sidebar-toggle').focus({preventScroll:true});
+ });
 }
 export function mountViewSidebar(){place();}
 document.addEventListener('click',e=>{if(e.target.closest('#view-sidebar-toggle'))toggleNavigation();});
@@ -44,4 +37,3 @@ document.addEventListener('keydown',e=>{
   e.preventDefault();toggleNavigation();
  }
 });
-reduced.addEventListener('change',()=>{if(reduced.matches){motion?.finish();closing=false;place();sidebarMotion('navigation',false);}});
