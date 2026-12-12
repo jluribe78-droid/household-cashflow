@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Mobile Expenses · Sample Prototype</title><link rel="stylesheet" href="./mobile.css"></head><body>
+<div class="sample">Interactive sample · not connected to your budget</div>
+<div class="phone-surface"><header><p class="eyebrow">Household Budget · December 2026</p><h1>Expenses</h1><p class="muted">Add spending. Confirm what has cleared.</p></header>
+<main><nav class="tabs" aria-label="Expense views"><button id="pending-tab" type="button" aria-pressed="true">Pending <span id="pending-count"></span></button><button id="recent-tab" type="button" aria-pressed="false">Recent</button></nav>
+<label class="sr-only" for="search">Find an expense</label><input type="search" id="search" placeholder="Find an expense" autocomplete="off">
+<div class="currency-filter" role="group" aria-label="Currency"><button type="button" data-currency="All" aria-pressed="true">All currencies</button><button type="button" data-currency="USD" aria-pressed="false">USD</button><button type="button" data-currency="COP" aria-pressed="false">COP</button></div>
+<p id="list-heading" class="list-note">Pending entries for this month. Clear only after posting.</p><div id="expense-list" aria-labelledby="list-heading"></div><p class="full-access">The full budget remains available for planning, income and remittances.</p>
+</main><footer class="bottom-action"><button class="primary" id="add-expense" type="button"><span aria-hidden="true">＋</span> Add expense</button></footer></div>
+<div id="message" class="message" hidden role="status"><span></span><button type="button" id="view-result">View</button><button type="button" aria-label="Dismiss message" id="dismiss-message">×</button></div>
+<dialog id="expense-dialog" aria-labelledby="form-heading"><form id="expense-form"><div class="sheet-heading"><h2 id="form-heading">Add expense</h2><button type="button" class="icon-close" id="cancel-form" aria-label="Cancel">×</button></div><p id="form-context" class="muted"></p>
+<div class="amount-row"><label>Amount<input name="amount" inputmode="decimal" autocomplete="off" required placeholder="0.00"></label><label>Currency<select name="currency"><option>USD</option><option>COP</option></select></label></div>
+<label id="name-field">What was it for?<input name="name" required maxlength="100" autocomplete="off" placeholder="For example, groceries"></label>
+<label id="payment-field">Paid with<select name="payment"><option value="Cash">Cash</option><option value="Sample card">Sample card</option></select></label>
+<label id="date-field"><span id="date-label">Date</span><input name="date" type="date" required></label>
+<label class="checkbox" id="cleared-field"><input name="cleared" type="checkbox"><span>Already cleared</span></label><p id="cleared-hint" class="muted hint">Leave this off until it has posted. You can clear it later.</p>
+<details id="more-fields"><summary>More details</summary><label>Note <textarea name="note" rows="2" maxlength="240"></textarea></label></details><p id="form-error" role="alert"></p><div class="sheet-actions"><button class="primary" id="save-expense" type="submit">Add expense</button></div><p class="prototype-note">Sample only. Changes stay in this preview until you reload.</p></form></dialog>
+<script type="module" src="./mobile.mjs"></script></body></html>
