@@ -1,5 +1,13 @@
 # Releases
 
+## v1.7.0 · December 12, 2026
+
+Adds a focused Expenses workspace on phones up to 640 px: Pending/Recent views, name/payment/amount search, USD/COP filters, and a persistent Add expense action. Clear confirms actual amount, posted date and payment method; Recently cleared entries can be corrected. Full budget remains available under More, and desktop planning remains intact.
+
+Uses the same ledger, entry IDs, posting validation, storage and sync. No data migration or backup-format change. Forms retain drafts on validation/storage failure, block stale submissions after another tab changes the budget, and guard repeated saves. Card purchases and cash payments retain their existing financial treatment; scheduled bills clear independently.
+
+Validated with fictional data at 320/390/430 px, shortened form viewport, and desktop. All 23 model/control tests pass. Physical-device iOS/Android acceptance remains outstanding.
+
 ## v1.6.4 · December 12, 2026
 
 Fixes action tooltips being discarded when hovering a different control soon after a click. Removes the global click cooldown and limits pointer dismissal to the clicked sidebar toggle. Moving a sidebar no longer blocks the other toggle until an unnecessary exit/re-entry. Help entered during motion is scheduled again when the transition settles. The clicked toggle still stays quiet until an intentional pointer exit, and keyboard help remains available.
