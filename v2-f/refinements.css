@@ -6,6 +6,8 @@
 @font-face { font-family: 'Sharp Sans'; src: url('./fonts/SharpSans-Bold.woff2') format('woff2'); font-weight: 700 900; font-style: normal; font-display: swap; }
 :root { --font-body: Inter, system-ui, sans-serif; --font-heading: 'Sharp Sans', Inter, system-ui, sans-serif; --toolbar-height: 44px; font-family: var(--font-body); }
 body, input, textarea, select, button { font-family: var(--font-body); }
+/* Keep account, backup and payment menus above the sticky period context. */
+.app-header { position: relative; z-index: 30; }
 :is(h1,h2,h3,h4,h5,h6), .brand strong { font-family: var(--font-heading); font-weight: 700; letter-spacing: -.015em; }
 :is(td,dd,time,input,select,.amount,.metric-value) { font-variant-numeric: tabular-nums; }
 /* One interaction row: data operations together, appearance alongside without a rule. */
