@@ -39,3 +39,13 @@ test('Open months continue live across several months without closing or recreat
  assert.equal(b.months[jan].rows[0].id,janId);assert.equal(b.months[jan].rows[0].plan,125);
  for(const m of Object.values(b.months))assert.equal(m.closed,null);
 });
+test('Replanning does not resurrect stale frequent schedules or collapse distinct active rules',()=>{
+ const b=fixture(),before=structuredClone(b);
+ for(const [id,frequency]of [['stale-monthly','Monthly'],['stale-weekly','Weekly'],['annual','Annual']])b.rules[id]={...b.rules.bill,frequency,anchor:'2026-01-05',template:{...b.rules.bill.template,id:id+'-template',rule:id},from:'2026-01'};
+ b.rules['second-active']={...b.rules.bill,template:{...b.rules.bill.template,id:'other-template',rule:'second-active'}};
+ b.months[dec].rows.push({...b.months[dec].rows[0],id:'other-active',rule:'second-active',plan:60});
+ const source=structuredClone(b),next=deleteMonthPlan(b,jan),draft=draftFromLatestPlan(next,jan);
+ assert(!draft.rows.some(r=>r.rule.startsWith('stale')));assert(draft.rows.some(r=>r.rule==='annual'));
+ assert.equal(draft.rows.filter(r=>r.rule==='bill').length,1);assert.equal(draft.rows.filter(r=>r.rule==='second-active').length,1);
+ assert.deepEqual(b,source);assert.deepEqual(next.months[dec],b.months[dec]);assert.deepEqual(next.rules,b.rules);
+});
