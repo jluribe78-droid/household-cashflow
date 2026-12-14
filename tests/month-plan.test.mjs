@@ -49,3 +49,12 @@ test('Replanning does not resurrect stale frequent schedules or collapse distinc
  assert.equal(draft.rows.filter(r=>r.rule==='bill').length,1);assert.equal(draft.rows.filter(r=>r.rule==='second-active').length,1);
  assert.deepEqual(b,source);assert.deepEqual(next.months[dec],b.months[dec]);assert.deepEqual(next.rules,b.rules);
 });
+test('Weekly imported occurrence rules produce one series; same-date distinct bills remain distinct',()=>{
+ const b=fixture();b.months[dec].rows=[];b.rules={};
+ for(const [id,day,amount]of [['w1',5,10],['w2',12,12],['w3',19,15]]){
+  const r={...row(dec,{name:'Weekly supplies',amount,day}),id,rule:id};b.months[dec].rows.push(r);b.rules[id]={frequency:'Weekly',anchor:r.due,from:dec,template:{...r}};
+ }
+ const before=structuredClone(b),draft=draftFromLatestPlan(b,jan);assert.equal(draft.rows.length,5);assert(draft.rows.every(r=>r.plan===15));assert.deepEqual(b,before);
+ const duplicate={...b.months[dec].rows.at(-1),id:'separate',rule:'separate'};b.months[dec].rows.push(duplicate);b.rules.separate={...b.rules.w3,template:{...duplicate}};
+ assert.equal(draftFromLatestPlan(b,jan).rows.length,20);
+});
