@@ -1,3 +1,4 @@
+import {monthDeletionBlock,deleteMonthPlan,draftFromLatestPlan} from './month-plan.mjs?release=1.7.1';
 import {mobileExpenseItems,mobileExpenseChange,updateExpenseCredit} from './mobile-expense-model.mjs?release=1.7.0';
 import {createMobileExpenses} from './mobile-expenses-ui.mjs?release=1.7.0';
 import {transitionSidebar,stopPanelMotion} from "./panel-motion.mjs?release=1.6.3";
@@ -220,7 +221,7 @@ function monthSwitcher(all){
  '<div class="month-picker-panel month-action-panel action-menu-panel" role="group" aria-labelledby="month-actions-label"><strong id="month-actions-label">'+esc(monthLabel)+'</strong>'+
  button("Export "+monthShortLabel+" as CSV","export-month","tertiary")+(!m.closed&&index===0?button("Edit opening balances","opening","tertiary"):"")+
  '<div class="month-state-actions">'+
- button((m.closed?"Reopen ":"Close ")+monthShortLabel,m.closed?"reopen":"close","tertiary")+
+ button((m.closed?"Reopen ":"Close ")+monthShortLabel,m.closed?"reopen":"close","tertiary")+button("Delete "+monthShortLabel+" plan","delete-month","tertiary danger-button")+
  '</div></div></details></div><div class="month-tools">'+button("Plan "+monthName(nextMonth(all.at(-1))),"new","secondary plan-next")+'</div>';
 }
 function addDialogClose(dialog, heading){
@@ -1923,6 +1924,29 @@ function action(raw){
   }catch{notify("Budget copy failed","Try importing a Household Budget JSON backup.");}
   return;
  }
+ if(a==="delete-month"&&m){
+  const period=month,blocked=monthDeletionBlock(state,period);
+  if(blocked){notify("Month cannot be deleted",blocked);return;}
+  const previous=keys().at(-2),snapshot=JSON.stringify(state);
+  let stored;try{stored=localStorage.getItem(key);}catch{}
+  form("Delete "+monthName(period)+" plan",'<p>This removes only the unposted plan for <strong>'+esc(monthName(period))+'</strong>. '+esc(monthName(previous))+' and all earlier months remain unchanged. Recurring schedules are kept.</p>'+
+   '<p>You can then use <strong>Plan '+esc(monthName(period))+'</strong> to create a fresh draft from your latest recurring plan. One-time entries are not copied.</p>'+
+   '<p><button type="button" class="secondary" data-delete-month-backup>Download full backup first</button></p>'+
+   '<label><input type="checkbox" name="confirmed" required> I saved the backup and want to delete this month’s plan.</label>',()=>{},"Delete month plan",null,"danger-button");
+  const dialog=$("dialog"),node=dialog.querySelector('form'),submit=node.querySelector('[type="submit"]');submit.disabled=true;
+  node.querySelector('[data-delete-month-backup]').onclick=()=>{download(snapshot,"application/json","household-budget-before-delete-"+period+".json");submit.disabled=false;};
+  node.onsubmit=e=>{
+   e.preventDefault();submit.disabled=true;
+   try{
+    if(JSON.stringify(state)!==snapshot||!shortfallDemo&&stored!==undefined&&localStorage.getItem(key)!==stored)throw Error('The budget changed while this dialog was open. Cancel and review the latest copy before deleting.');
+    const before=state;state=deleteMonthPlan(state,period);
+    if(!save()){state=before;throw Error('Could not save. The month has not been deleted. Download a backup and try again.');}
+    month=previous;selected=[];tab="Entries";dialog.close();render();void sync?.reconcile();
+    notify("Month plan deleted",monthName(previous)+" is unchanged. Choose Plan "+monthName(period)+" when you are ready.","success");
+   }catch(error){$("form-error").textContent=error.message;submit.disabled=false;}
+  };
+  return;
+ }
  if(a==="export-month"&&m){download(monthCsv(state,month,streamName),"text/csv;charset=utf-8","household-budget-"+month+".csv");return;}
  if(a==="import"){$("file").click();return;}
  if(a==="household-members"){
@@ -1969,7 +1993,7 @@ function action(raw){
    const k=d.get("key");if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(k))throw Error("Choose a valid starting month.");
    state.initial={USD:n(d,"USD"),COP:n(d,"COP")};state.months[k]=draftMonth(state,k);month=k;
   },"Start budget");return;}
-  const k=nextMonth(last), draft=draftMonth(state,k), before=report(state)[last];
+  const k=nextMonth(last), draft=draftFromLatestPlan(state,k), before=report(state)[last];
   const projectedIncome=draft.rows.filter(isIncome).sort(byPayday);
   const otherEntries=draft.rows.filter(r=>!isIncome(r));
   const incomeReview=projectedIncome.length?'<fieldset class="form-section paycheck-review"><legend>Projected income</legend>'+
@@ -1979,7 +2003,7 @@ function action(raw){
     number(esc(r.name+" · "+paydayLabel(r.due)+" · "+r.cc)+
      (estimatedPaycheck(r)?' <span class="estimate-marker">('+ (schoolEstimated(r)?'school estimate':'estimate') +')</span>':""),"planned-income-"+i,r.plan,'min="0"')).join("")+'</div></fieldset>':"";
   form("Create "+monthName(k),'<p>Opening USD '+cash(before.USD.ending,"USD")+' · Opening COP '+cash(before.COP.ending,"COP")+(state.months[last].closed?" · Confirmed":" · Provisional")+'</p><p>'+draft.rows.length+' scheduled entries and '+draft.allocations.length+' category budgets will carry forward.</p>'+
-   incomeReview+(otherEntries.length?table(["Date","Entry","Amount"],otherEntries.map(r=>tr([esc(r.due),esc(r.name),cash(r.plan,r.cc)])).join(""),"","Other scheduled entries"):""),
+   '<p class="form-hint">Recurring expenses use the latest planned amounts and names from '+esc(monthName(last))+'. Cleared amounts and one-time entries are not copied. Review the draft below.</p>'+incomeReview+(otherEntries.length?table(["Date","Entry","Amount"],otherEntries.map(r=>tr([esc(r.due),esc(r.name),cash(r.plan,r.cc)])).join(""),"","Other scheduled entries"):""),
    d=>{
     projectedIncome.forEach((r,i)=>{
      const amount=n(d,"planned-income-"+i);
