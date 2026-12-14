@@ -1,5 +1,9 @@
 # Releases
 
+## v1.7.3 · December 14, 2026
+
+Consolidates imported weekly/biweekly expense occurrence rules in the next-month draft when matching current-plan bills occupy distinct dates on the same cadence. Uses the latest planned occurrence; same-date distinct rules and monthly bills remain separate. Does not change saved rules, prior months or balance calculations.
+
 ## v1.7.2 · December 14, 2026
 
 Next-month drafts no longer resurrect old weekly, biweekly or monthly expense rules that have no active occurrence in the previous month. Existing current-plan rule identities remain distinct; quarterly and annual schedules remain eligible between occurrences. Prior months and all saved rules are unchanged. This prevents stale schedules from duplicating the revised current plan.
