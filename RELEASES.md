@@ -1,5 +1,9 @@
 # Releases
 
+## v1.7.2 · December 14, 2026
+
+Next-month drafts no longer resurrect old weekly, biweekly or monthly expense rules that have no active occurrence in the previous month. Existing current-plan rule identities remain distinct; quarterly and annual schedules remain eligible between occurrences. Prior months and all saved rules are unchanged. This prevents stale schedules from duplicating the revised current plan.
+
 ## v1.7.1 · December 14, 2026
 
 Adds Delete month plan under Month actions. Deletion is limited to the latest open, unposted month; the first month, closed months, cleared history and cross-month postings/card payments/transfer arrivals are protected. A full-backup download and explicit confirmation precede deletion. Stale drafts and local save failures leave the saved budget intact.
