@@ -1,5 +1,13 @@
 # Releases
 
+## v1.7.1 · December 14, 2026
+
+Adds Delete month plan under Month actions. Deletion is limited to the latest open, unposted month; the first month, closed months, cleared history and cross-month postings/card payments/transfer arrivals are protected. A full-backup download and explicit confirmation precede deletion. Stale drafts and local save failures leave the saved budget intact.
+
+Recreating the next month retains current recurring schedules and uses the previous month’s latest planned amounts and names for matching recurring expenses. One-time entries and cleared amounts are not copied. Previous months, initial balances and recurring rules remain unchanged. USD and COP openings continue from previous provisional or confirmed endings independently. Existing sync and backup format are unchanged.
+
+All 28 automated checks pass, including delete/recreate continuity, confirmed carryover, propagation across multiple open months without closing, explicit zero history, and cross-month protections.
+
 ## v1.7.0 · December 12, 2026
 
 Adds a focused Expenses workspace on phones up to 640 px: Pending/Recent views, name/payment/amount search, USD/COP filters, and a persistent Add expense action. Clear confirms actual amount, posted date and payment method; Recently cleared entries can be corrected. Full budget remains available under More, and desktop planning remains intact.
