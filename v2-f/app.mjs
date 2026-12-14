@@ -1,4 +1,4 @@
-import {monthDeletionBlock,deleteMonthPlan,draftFromLatestPlan} from './month-plan.mjs?release=1.7.2';
+import {monthDeletionBlock,deleteMonthPlan,draftFromLatestPlan} from './month-plan.mjs?release=1.7.3';
 import {mobileExpenseItems,mobileExpenseChange,updateExpenseCredit} from './mobile-expense-model.mjs?release=1.7.0';
 import {createMobileExpenses} from './mobile-expenses-ui.mjs?release=1.7.0';
 import {transitionSidebar,stopPanelMotion} from "./panel-motion.mjs?release=1.6.3";

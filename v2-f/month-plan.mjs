@@ -25,6 +25,24 @@ export function draftFromLatestPlan(budget,period){
  for(const r of [...(budget.months[previous]?.rows??[])].sort((a,b)=>(a.due||'').localeCompare(b.due||''))){
   if(r.kind==='expense'&&r.rule&&!r.skipped)latest.set(r.rule,r);
  }
+ // Imported weekly occurrences can each own a rule. Consolidate their draft
+ // only when the current plan has one occurrence per date on the same cadence.
+ const weekly=new Map();
+ for(const [ruleId,r]of latest){
+  const rule=budget.rules[ruleId];
+  if(!['Weekly','Every two weeks'].includes(rule?.frequency)||!r.due)continue;
+  const step=rule.frequency==='Weekly'?7:14;
+  const phase=Math.round(Date.parse(r.due)/86400000)%step;
+  const signature=JSON.stringify([r.name.trim().toLocaleLowerCase(),r.cc,r.category??'',r.provider??'',rule.frequency,phase]);
+  const group=weekly.get(signature)??[];group.push({ruleId,row:r});weekly.set(signature,group);
+ }
+ const redundant=new Set();
+ for(const group of weekly.values()){
+  if(group.length<2||new Set(group.map(x=>x.row.due)).size!==group.length)continue;
+  group.sort((a,b)=>a.row.due.localeCompare(b.row.due));
+  for(const item of group.slice(0,-1))redundant.add(item.ruleId);
+ }
+ draft.rows=draft.rows.filter(r=>!redundant.has(r.rule));
  // Old orphan schedules must not resurrect bills removed from the current plan.
  // Long-cycle schedules may legitimately have no occurrence in the prior month.
  draft.rows=draft.rows.filter(r=>r.kind!=='expense'||!['Weekly','Every two weeks','Monthly'].includes(budget.rules[r.rule]?.frequency)||latest.has(r.rule));
