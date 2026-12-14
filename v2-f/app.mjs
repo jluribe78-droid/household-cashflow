@@ -1,4 +1,4 @@
-import {monthDeletionBlock,deleteMonthPlan,draftFromLatestPlan} from './month-plan.mjs?release=1.7.1';
+import {monthDeletionBlock,deleteMonthPlan,draftFromLatestPlan} from './month-plan.mjs?release=1.7.2';
 import {mobileExpenseItems,mobileExpenseChange,updateExpenseCredit} from './mobile-expense-model.mjs?release=1.7.0';
 import {createMobileExpenses} from './mobile-expenses-ui.mjs?release=1.7.0';
 import {transitionSidebar,stopPanelMotion} from "./panel-motion.mjs?release=1.6.3";
@@ -2003,7 +2003,7 @@ function action(raw){
     number(esc(r.name+" · "+paydayLabel(r.due)+" · "+r.cc)+
      (estimatedPaycheck(r)?' <span class="estimate-marker">('+ (schoolEstimated(r)?'school estimate':'estimate') +')</span>':""),"planned-income-"+i,r.plan,'min="0"')).join("")+'</div></fieldset>':"";
   form("Create "+monthName(k),'<p>Opening USD '+cash(before.USD.ending,"USD")+' · Opening COP '+cash(before.COP.ending,"COP")+(state.months[last].closed?" · Confirmed":" · Provisional")+'</p><p>'+draft.rows.length+' scheduled entries and '+draft.allocations.length+' category budgets will carry forward.</p>'+
-   '<p class="form-hint">Recurring expenses use the latest planned amounts and names from '+esc(monthName(last))+'. Cleared amounts and one-time entries are not copied. Review the draft below.</p>'+incomeReview+(otherEntries.length?table(["Date","Entry","Amount"],otherEntries.map(r=>tr([esc(r.due),esc(r.name),cash(r.plan,r.cc)])).join(""),"","Other scheduled entries"):""),
+   '<p class="form-hint">Recurring expenses use the latest planned amounts and names from '+esc(monthName(last))+'. Cleared amounts, one-time entries and old weekly/monthly schedules absent from that plan are not copied. Review the draft below.</p>'+incomeReview+(otherEntries.length?table(["Date","Entry","Amount"],otherEntries.map(r=>tr([esc(r.due),esc(r.name),cash(r.plan,r.cc)])).join(""),"","Other scheduled entries"):""),
    d=>{
     projectedIncome.forEach((r,i)=>{
      const amount=n(d,"planned-income-"+i);

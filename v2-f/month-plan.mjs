@@ -25,6 +25,9 @@ export function draftFromLatestPlan(budget,period){
  for(const r of [...(budget.months[previous]?.rows??[])].sort((a,b)=>(a.due||'').localeCompare(b.due||''))){
   if(r.kind==='expense'&&r.rule&&!r.skipped)latest.set(r.rule,r);
  }
+ // Old orphan schedules must not resurrect bills removed from the current plan.
+ // Long-cycle schedules may legitimately have no occurrence in the prior month.
+ draft.rows=draft.rows.filter(r=>r.kind!=='expense'||!['Weekly','Every two weeks','Monthly'].includes(budget.rules[r.rule]?.frequency)||latest.has(r.rule));
  for(const r of draft.rows){
   const prior=latest.get(r.rule);
   if(prior&&prior.cc===r.cc){r.plan=prior.plan;r.name=prior.name;r.category=prior.category;r.autopay=prior.autopay;}
