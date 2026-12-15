@@ -1,6 +1,8 @@
+import {balanceBreakdown} from './balance-breakdown.mjs?release=1.8.0';
+import {correctionMonths,reopenForCorrection} from './history-correction.mjs?release=1.8.0';
 import {monthDeletionBlock,deleteMonthPlan,draftFromLatestPlan} from './month-plan.mjs?release=1.7.3';
 import {mobileExpenseItems,mobileExpenseChange,updateExpenseCredit} from './mobile-expense-model.mjs?release=1.7.0';
-import {createMobileExpenses} from './mobile-expenses-ui.mjs?release=1.7.0';
+import {createMobileExpenses} from './mobile-expenses-ui.mjs?release=1.8.0';
 import {transitionSidebar,stopPanelMotion} from "./panel-motion.mjs?release=1.6.3";
 import {illustratedHelp} from "./illustrated-help.mjs?release=1.6.0";
 import {mountBudgetPeriod} from "./budget-period.mjs?release=1.6.0";
@@ -510,7 +512,7 @@ function render(){
  if(mobileActive){
   $("view").replaceChildren();mobileExpenses.mount($("mobile-workspace"));return;
  }
- $("view").innerHTML= (m.closed&&typeof m.closingNote==="string"?'<p class="muted">Closing note: '+esc(m.closingNote)+'</p>':"")+sidebarMarkup(tabs)+'<div class="view-content">'+
+ $("view").innerHTML= (typeof m.closingNote==="string"&&(m.closed||m.closingNote.includes("Reopened for an entry correction"))?'<p class="muted">Closing note: '+esc(m.closingNote)+'</p>':"")+sidebarMarkup(tabs)+'<div class="view-content">'+
  ({Overview:()=>overview(m,summary),Entries:()=>entries(m,allReports),"Credit & debt":()=>debtTracker.markup(),"Category budgets":()=>categories(m,allReports),"Income scenarios":()=>scenarios(m,summary)})[tab]()+'</div>';
  if(tab==="Credit & debt")debtTracker.mount();
  refreshReferenceRate();
@@ -1065,7 +1067,7 @@ function entrySubtotal(group,rows,figures,closed){
  const endingRow='<tr class="entries-closing" role="row"><th role="rowheader" scope="row" colspan="5">'+closingLabel+'</th>'+
   '<td role="cell" data-field="cash-left"><strong class="'+(closing<0?(closed?"posted-negative":"forecast-negative"):"")+'">'+
   (closing===null?"Unknown":cash(closing,currency))+'</strong>'+(detail?'<small>'+detail+'</small>':"")+
-  '</td><td role="cell" colspan="3"></td></tr>';
+  '</td><td role="cell" colspan="3">'+button('Explain balance','explain-balance:'+currency,'tertiary ledger-quiet')+'</td></tr>';
  return line("Income subtotal",income,currency,incomeMissing)+line("Expense subtotal",expense,currency,expenseMissing,currency==="COP"?copEstimate(expense,"USD estimate for Colombia expense subtotal"):"")+endingRow;
 }
 function monthExpenseTotals(summary){
@@ -1124,6 +1126,7 @@ function entries(m,allReports){
   visible.get(rowId).movements[c]=movements;
  }
  const editable=r=>!m.closed&&records.get(r.id)?.sourceMonth===month;
+ const correctable=r=>records.get(r.id)?.sourceMonth===month&&["income","expense"].includes(r.kind);
  const inline=(r,field,label,display)=>{
   const shown=display??esc(r[field]||"—");
   return !editable(r)?shown:'<button type="button" class="inline-cell tertiary" data-inline="'+field+'" data-row="'+esc(r.id)+'" aria-label="'+esc("Edit "+label+" for "+r.name)+'">'+shown+'</button>';
@@ -1162,13 +1165,13 @@ function entries(m,allReports){
   const coverage=posted||closed?"Cash":value==null?"Cash coverage unknown":value>=0?"Cash covers":"Cash short";
   return '<div class="payment-plan"><div class="cell-status-action">'+(warning||'<span class="muted">'+coverage+'</span>')+edit+'</div></div>';
  };
- const editIcon=r=>editable(r)?rowIcon("edit","edit:"+r.id,r.name):"";
+ const editIcon=r=>(editable(r)||correctable(r))?rowIcon("edit","edit:"+r.id,r.name):"";
  const today=localDay();
  const status=(amount,posted,due="",planned=null)=>{
   const label=entryStatus(amount,posted,due,planned,today,closed);
   return '<span class="entry-status is-'+label.toLowerCase().replace(" ","-")+'">'+label+'</span>';
  };
- const removeIcon=r=>editable(r)?rowIcon("remove","remove-entry:"+r.id,r.name):"";
+ const removeIcon=r=>(editable(r)||correctable(r))?rowIcon("remove","remove-entry:"+r.id,r.name):"";
  const todayLabel=date=>date===today?'<span class="schedule-today">Today</span>':"";
  const scheduleCell=(r,date,posted=false,arrival="",readOnly=false)=>{
   const repeat=repeatValue(r);
@@ -1209,7 +1212,7 @@ function entries(m,allReports){
    (fee?'<small>Fee '+inline(r,fee.actual?"feeActual":"fee","USD fee",cash(fee.amount,"USD"))+'</small>':"")+
    (postedRate?rateLabel(r.actual,r.receivedActual,true):outgoing&&incoming?rateLabel(outgoing.amount,incoming.amount):""):"";
   const draft=tx&&isUnscheduledTransfer(r);
-  const outgoingClear=!draft&&editable(r)&&(!tx||outgoing)?clearAction(r,tx?"USD":""):"";
+  const outgoingClear=!draft&&(editable(r)||correctable(r))&&(!tx||outgoing)?clearAction(r,tx?"USD":""):"";
   const incomingClear=!draft&&editable(r)&&tx&&incoming?clearAction(r,"COP"):"";
   const transferStatus=tx?
    (outgoing?'<small>USD</small>'+statusActions(status(outgoing.actual?outgoing.amount:null,r.actualDate,r.due,outgoing.amount),outgoingClear):"")+
@@ -1230,7 +1233,7 @@ function entries(m,allReports){
    tx?[movements.USD?after(r,"USD"):"",movements.COP?after(r,"COP"):""].filter(Boolean).join("<br>"):after(r,cc),
    ...(!tx?[income?"—":paymentPlan(r,cc,outgoing)]:[]),
    noteCell(r),
-   editable(r)?(tx&&!draft&&canSkipRemittance(r)?button("Skip this transfer","skip-transfer:"+r.id,"tertiary contextual-outline"):"")+
+   (editable(r)||correctable(r))?(tx&&!draft&&canSkipRemittance(r)?button("Skip this transfer","skip-transfer:"+r.id,"tertiary contextual-outline"):"")+
     rowActions(editIcon(r)+removeIcon(r)):""
   ],tx?"remittances":cc.toLowerCase(),[r.name,r.category,r.provider,cc,tx?"remittance":r.kind,
    income?incomePerson(r):"",income?streamName(incomeSource(r)):""],date===today,
@@ -1242,10 +1245,10 @@ function entries(m,allReports){
   const field=r.actual!==null?"actual":"plan";
   const date=r.actual!==null&&r.actualDate?r.actualDate:r.due;
   return '<li class="income-entry" id="'+esc(incomeEntryAnchor(r.id))+'" data-income-date="'+esc(date)+'" tabindex="-1" aria-label="'+esc(r.name)+'">'+
-   '<div class="split-head income-entry-title"><strong>'+esc(r.name)+'</strong>'+(editable(r)?rowActions(editIcon(r)+removeIcon(r)):'')+'</div>'+
+   '<div class="split-head income-entry-title"><strong>'+esc(r.name)+'</strong>'+((editable(r)||correctable(r))?rowActions(editIcon(r)+removeIcon(r)):'')+'</div>'+
    '<div class="income-entry-facts">'+scheduleCell(r,date,r.actual!==null)+
    '<div class="income-entry-amount" aria-label="Amount">'+inline(r,field,"amount",tone(cash(r[field],r.cc),"income"))+'</div></div>'+
-   '<div class="income-entry-state" aria-label="Status">'+statusActions(status(r.actual,r.actualDate),editable(r)?clearAction(r):"")+'</div>'+
+   '<div class="income-entry-state" aria-label="Status">'+statusActions(status(r.actual,r.actualDate),(editable(r)||correctable(r))?clearAction(r):"")+'</div>'+
    (schoolEstimated(r)&&r.actual===null?'<small class="payment-method">School estimate</small>':"")+
    '</li>';
  };
@@ -1493,7 +1496,7 @@ function editStream(trigger){
 }
 const inlineDates=["due","actualDate","arrival","arrivalActual"];
 function clearAction(r,side=""){
- if(r.skipped||state.months[month].closed||(side==="COP"?r.receivedActual!==null&&r.arrivalActual:r.actual!==null&&r.actualDate))return "";
+ if(r.skipped||(state.months[month].closed&&r.kind==="transfer")||(side==="COP"?r.receivedActual!==null&&r.arrivalActual:r.actual!==null&&r.actualDate))return "";
  const label=side?"Clear "+side:"Clear";
  return '<button type="button" class="tertiary quick-clear ledger-quiet" data-action="clear:'+esc(r.id)+':'+side+'" aria-label="'+
   esc(label+" for "+r.name)+'" title="'+(side?label:"Mark as cleared")+'">'+icon("check")+label+'</button>';
@@ -1511,10 +1514,47 @@ function removal(r){
   }
  };
 }
+function offerHistoryCorrection(sourceMonth,record,continueAction){
+ const periods=correctionMonths(state,sourceMonth,record);
+ if(!periods.length)return false;
+ const snapshot=JSON.stringify(state);let stored;
+ try{if(!shortfallDemo)stored=localStorage.getItem(key);}catch{}
+ form("Correct a closed month",'<p><strong>'+esc(record.name)+'</strong></p><p>To correct this entry, reopen '+periods.map(p=>esc(monthName(p))).join(', ')+'. Confirmed closings in these periods will no longer freeze later opening balances. USD and COP cash flow will recalculate independently.</p><p>Previous confirmed amounts and closing notes will be kept. You can close the months again after reviewing the correction.</p><p><button type="button" class="secondary" data-history-backup>Download a full backup</button></p>',()=>{},"Reopen and continue");
+ const dialog=$("dialog"),node=dialog.querySelector('form');
+ node.querySelector('[data-history-backup]').onclick=downloadBudget;
+ node.onsubmit=async e=>{
+  e.preventDefault();const submit=node.querySelector('[type="submit"]');submit.disabled=true;
+  try{
+   if(JSON.stringify(state)!==snapshot||!shortfallDemo&&stored!==undefined&&localStorage.getItem(key)!==stored)throw Error('The budget changed. Cancel and review the latest copy before continuing.');
+   const before=state;state=reopenForCorrection(state,sourceMonth,record,localDay());
+   if(!save()){state=before;throw Error('Could not save. No months were reopened. Download a backup and try again.');}
+   dialog.close();render();await sync?.reconcile();continueAction();
+  }catch(error){if(dialog.open)$("form-error").textContent=error.message;else notify('Correction could not continue',error.message);submit.disabled=false;}
+ };
+ return true;
+}
+function mobileRemoveExpense(entryId,sourceMonth){
+ const record=state.months[sourceMonth]?.rows.find(r=>r.id===entryId);if(!record)return;
+ if(offerHistoryCorrection(sourceMonth,record,()=>mobileRemoveExpense(entryId,sourceMonth)))return;
+ const snapshot=JSON.stringify(state);let stored;try{if(!shortfallDemo)stored=localStorage.getItem(key);}catch{}
+ form('Delete expense','<p>Delete <strong>'+esc(record.name)+'</strong>? This changes the cleared cash balance or forecast. Other occurrences stay unchanged.</p>',()=>{},'Delete expense',null,'danger-button');
+ const dialog=$("dialog"),node=dialog.querySelector('form');
+ node.onsubmit=e=>{
+  e.preventDefault();const submit=node.querySelector('[type="submit"]');submit.disabled=true;
+  try{
+   if(JSON.stringify(state)!==snapshot||!shortfallDemo&&stored!==undefined&&localStorage.getItem(key)!==stored)throw Error('The budget changed. Cancel and review the latest copy.');
+   validatePostingChange(state.months,record,null,localDay());
+   const before=state,next=structuredClone(state);next.months[sourceMonth].rows=next.months[sourceMonth].rows.filter(r=>r.id!==entryId);state=next;
+   if(!save()){state=before;throw Error('Could not save. The expense has not been deleted.');}
+   dialog.close();render();void sync?.reconcile();notify('Expense deleted','Other occurrences were kept. Check the sync indicator for online status.','success');
+  }catch(error){$("form-error").textContent=error.message;submit.disabled=false;}
+ };
+}
 function mobileEntry(mode,entryId,sourceMonth=month,cc='USD'){
  const original=entryId?state.months[sourceMonth]?.rows.find(r=>r.id===entryId):null;
  if(entryId&&!original)return;
  const clear=mode==='clear',alreadyPosted=original?.actual!==null&&original?.actual!==undefined&&Boolean(original?.actualDate);
+ if(original&&offerHistoryCorrection(sourceMonth,original,()=>mobileEntry(mode,entryId,sourceMonth,cc)))return;
  const currency=original?.cc??cc,sourceClosed=state.months[sourceMonth]?.closed;
  if(sourceClosed){notify('Month is closed','Open Full budget to review or reopen this month.');return;}
  const date=clear?(original.actualDate||localDay()):original?(alreadyPosted?original.actualDate:original.due):(month===localDay().slice(0,7)?localDay():month+'-01');
@@ -1530,6 +1570,7 @@ function mobileEntry(mode,entryId,sourceMonth=month,cc='USD'){
   (!clear?'<details><summary>More details</summary>'+'<label>Note<textarea name="note" rows="3" maxlength="'+noteLimit+'">'+esc(original?.memo??'')+'</textarea></label>'+'</details>':'')+
   '<p class="mobile-form-hint">'+(clear?'Use the actual posted amount and date. This records the expense; it does not send a payment.':'One-time entry. For schedules or other planning options, use Full budget.')+'</p>',()=>{},clear?'Confirm cleared':original?'Save changes':'Add expense');
  const dialog=$("dialog"),node=dialog.querySelector('form');node.classList.add('mobile-expense-form');
+ if(original){const remove=document.createElement('button');remove.type='button';remove.className='tertiary mobile-delete-expense';remove.textContent='Delete expense';remove.onclick=()=>mobileRemoveExpense(entryId,sourceMonth);node.querySelector('.dialog-body').append(remove);}
  const fields=node.elements;
  fields.cc.onchange=()=>{fields.payment.innerHTML=coverageOptions(fields.cc.value,'Cash');};
  if(fields.cleared)fields.cleared.onchange=()=>{fields.date.max=fields.cleared.checked?localDay():'';fields.date.closest('label').firstChild.textContent=fields.cleared.checked?'Posted date':'Date';};
@@ -1894,6 +1935,23 @@ function manageCards(onSaved){
  }
 function action(raw){
  const [a,arg,side,ruleId]=raw.split(":"), m=state.months[month];
+ if(a==='explain-balance'&&currencies.includes(arg)&&m){
+  const x=balanceBreakdown(state,month,arg);
+  const line=(label,value)=>'<div><dt>'+label+'</dt><dd>'+cash(value,arg)+'</dd></div>';
+  form('Explain '+arg+' balance','<p>'+esc(monthName(month))+' · '+(m.closed?'Confirmed closing and calculated cash':'Projected closing, not a bank-confirmed balance')+'</p><dl class="balance-explanation">'+
+   line('Opening cash',x.opening)+line('Net cleared cash movements',x.clearedChange)+line('Cleared cash balance',x.clearedBalance)+line('Net pending cash movements',x.pendingChange)+line('Projected closing cash',x.projected)+(x.confirmed!==null?line('Saved confirmed closing',x.confirmed):'')+'</dl><p>'+esc(x.previous?'Opening cash carries from '+monthName(x.previous)+(x.confirmedOpening?'’s confirmed closing.':'’s projected closing.'):'Opening cash is the saved starting balance for the first month. It may have been entered or imported; the app cannot verify it against your bank.')+'</p>'+
+   (x.creditFunded?'<p>'+cash(x.creditFunded,arg)+' of expenses is assigned to credit and is not deducted from cash here. A recorded card repayment reduces cash separately.</p>':'')+
+   '<h3>Movements behind the balance</h3>'+table(['Entry','Date','State','Cash change'],x.movements.map(v=>tr(['<button type="button" class="tertiary ledger-quiet" data-action="balance-entry:'+esc(v.id.replace(/:card$/,''))+':'+v.sourceMonth+'">'+esc(v.name)+'</button>',esc(v.date||'Undated'),v.posted?'Cleared':'Planned',cash(v.delta,arg)])).join(''),'','Cash movements')+'<p>Zero amounts remain real entries. Missing amounts make the projection unavailable. Planned dates do not prove a payment cleared.</p>',()=>false,'Done');return;
+ }
+ if(a==='balance-entry'){
+  $("dialog").close();if(!state.months[side])return;month=side;tab='Entries';render();
+  const target=[...document.querySelectorAll('[data-entry-row]')].find(n=>n.dataset.entryRow===arg);
+  if(target)arriveAt(target,{block:'center'});return;
+ }
+ if(['edit','remove-entry','clear'].includes(a)){
+  const record=m?.rows.find(r=>r.id===arg);
+  if(record&&['expense','income'].includes(record.kind)&&offerHistoryCorrection(month,record,()=>action(raw)))return;
+ }
  if((a==="skip-transfer"||a==="restore-transfer")&&m&&!m.closed){
   const r=m.rows.find(item=>item.id===arg);
   if(!canSkipRemittance(r))return;
@@ -2055,8 +2113,7 @@ function action(raw){
     const needsReason=currencies.some(c=>difference(n(d,c),c)!==0);
     if(needsReason&&!reason)throw Error("Enter a reason before confirming a difference or unavailable balance.");
     m.closed={USD:n(d,"USD"),COP:n(d,"COP")};
-    if(needsReason)m.closingNote=reason;
-    else delete m.closingNote;
+    if(needsReason)m.closingNote=[m.closingNote,reason].filter(Boolean).join("\n");
    },"Confirm closing");
   const dialog=$("dialog");
   const syncComparison=()=>{
