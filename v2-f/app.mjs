@@ -1944,7 +1944,8 @@ function action(raw){
    '<h3>Movements behind the balance</h3>'+table(['Entry','Date','State','Cash change'],x.movements.map(v=>tr(['<button type="button" class="tertiary ledger-quiet" data-action="balance-entry:'+esc(v.id.replace(/:card$/,''))+':'+v.sourceMonth+'">'+esc(v.name)+'</button>',esc(v.date||'Undated'),v.posted?'Cleared':'Planned',cash(v.delta,arg)])).join(''),'','Cash movements')+'<p>Zero amounts remain real entries. Missing amounts make the projection unavailable. Planned dates do not prove a payment cleared.</p>',()=>false,'Done');return;
  }
  if(a==='balance-entry'){
-  $("dialog").close();if(!state.months[side])return;month=side;tab='Entries';render();
+  $("dialog").close();if(!state.months[side])return;month=side;tab='Entries';
+  entryQuery="";tableFilters=emptyFilters();tableSort="date-asc";render();
   const target=[...document.querySelectorAll('[data-entry-row]')].find(n=>n.dataset.entryRow===arg);
   if(target)arriveAt(target,{block:'center'});return;
  }
