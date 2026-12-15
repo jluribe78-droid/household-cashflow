@@ -1,5 +1,13 @@
 # Releases
 
+## v1.8.0 · December 15, 2026
+
+Cleared expenses retain Edit and Remove actions, and pending income retains Clear, after closing a month. Correcting a closed period explicitly offers to reopen the affected source/posting months and every later closed month before continuing. Previous confirmed USD/COP amounts are retained in closing notes; later openings recalculate independently. Posting-date and credit-funding safeguards remain in place.
+
+Phone Recent expenses can be edited or deleted with confirmation, including closed-period correction. Explain balance beside each USD/COP closing shows saved or carried opening cash, cleared movements, pending cash, credit-funded expenses, projected closing and any saved confirmed closing, with links to contributing entries. Starting balances are identified as saved inputs, not bank-verified funds.
+
+No financial import, migration, storage key, sync service or backup schema changed. All 34 automated checks pass; desktop and 390 px phone flows were checked using fictional data. No real budget records were edited during release verification.
+
 ## v1.7.3 · December 14, 2026
 
 Consolidates imported weekly/biweekly expense occurrence rules in the next-month draft when matching current-plan bills occupy distinct dates on the same cadence. Uses the latest planned occurrence; same-date distinct rules and monthly bills remain separate. Does not change saved rules, prior months or balance calculations.
