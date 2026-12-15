@@ -1,5 +1,9 @@
 # Releases
 
+## v1.8.1 · December 15, 2026
+
+Balance-explanation links reveal their contributing entry by resetting the current search/filter/sort view before navigating. A pending expense hidden by a Cleared filter is now shown correctly. Financial data and sync are unchanged.
+
 ## v1.8.0 · December 15, 2026
 
 Cleared expenses retain Edit and Remove actions, and pending income retains Clear, after closing a month. Correcting a closed period explicitly offers to reopen the affected source/posting months and every later closed month before continuing. Previous confirmed USD/COP amounts are retained in closing notes; later openings recalculate independently. Posting-date and credit-funding safeguards remain in place.
