@@ -1,3 +1,4 @@
+import {colombiaCost} from './colombia-cost.mjs?release=1.9.0';
 import {balanceBreakdown} from './balance-breakdown.mjs?release=1.8.0';
 import {correctionMonths,reopenForCorrection} from './history-correction.mjs?release=1.8.0';
 import {monthDeletionBlock,deleteMonthPlan,draftFromLatestPlan} from './month-plan.mjs?release=1.7.3';
@@ -349,6 +350,7 @@ function showReferenceRate(){
  const day=trmDay();
  const copReference=$("cop-expense-reference");
  if(copReference)copReference.textContent=referenceRate?"USD estimates at the reference rate. Provider fees are separate.":referenceRequest?"Loading USD estimates…":"USD estimates unavailable.";
+ for(const fallback of document.querySelectorAll("[data-colombia-usd-unavailable]"))fallback.hidden=Boolean(referenceRate);
  for(const estimate of document.querySelectorAll("[data-cop-estimate]")){
   estimate.hidden=!referenceRate;
   if(!referenceRate)continue;
@@ -1345,6 +1347,16 @@ function entries(m,allReports){
   '<div class="remittance-expense-summary"><div class="heading-meta"><strong>Colombia expense subtotal</strong><p class="heading-meta-label">'+cash(copExpenses,"COP")+
   ' '+copEstimate(copExpenses,"USD estimate for Colombia expenses")+'</p></div></div>':"";
 
+ const cost=colombiaCost(copFunding,{closed,from:month+"-01",through:monthEnd,plan:m.remittancePlan,provisional});
+ const costReference=cost.count?'<div class="colombia-cost-reference" role="group" aria-label="Colombia expense cost in USD"><div class="colombia-cost-title"><strong>Colombia expenses</strong>'+
+  entryHelp("Colombia expenses in USD","The USD equivalent of this month’s COP expenses, including credit-funded expenses. This is a cost reference: the bills are already counted in COP. It does not add a USD expense or reduce Cash left. Actual or planned USD transfers and fees affect USD cash separately, once. Prior-month shortfalls can make the funding requirement larger than this month’s costs.")+
+  '<small>Monthly cost reference · already counted in COP</small></div><div class="colombia-cost-amount">'+
+  (cost.total===null?'Unknown<small>'+cost.missing+' missing '+(cost.missing===1?'amount':'amounts')+'</small>':
+   '<span data-colombia-usd-unavailable>USD estimate unavailable</span>'+copEstimate(cost.total,"USD estimate for Colombia expense cost")+'<small>'+cash(cost.total,"COP")+'</small>')+
+  '</div><div class="colombia-funding-summary"><strong class="'+(cost.warning?'warning-text':'')+'">'+esc(cost.label)+'</strong><small>'+esc(cost.detail)+'</small></div>'+
+  (closed?'<a class="nav-shortcut" href="#expenses-remittances">View remittances</a>':'<button type="button" class="tertiary ledger-quiet transfer-row-action" data-plan-remittance>'+ (cost.label==='Needs funding'?'Plan transfer':'Review plan')+'</button>')+
+  '</div>':"";
+
  const renderCopReceipt=(r,event)=>{
   const label=event.actual?"Remittance received":"Expected remittance";
   const date=event.date;
@@ -1461,7 +1473,7 @@ function entries(m,allReports){
   (group==="cop"&&rows&&!closed?'<p class="muted cop-expense-reference" id="cop-expense-reference"></p>':"")+
    (group==="remittances"&&!m.closed?plannerMarkup(projection,expenseDefault):"")+
    (rows||forecasts[cc]?table(headers(group),rows||'<tr><td colspan="9">No entries in this currency.</td></tr>',
-    "entries-table",tableLabel,entrySubtotal(group,entries,current[cc],closed)):'<p class="muted">No entries in this group.</p>')+'<div class="table-empty-state" data-table-empty hidden></div><p class="full-month-label muted">Totals cover the full month.</p></div>';
+    "entries-table",tableLabel,entrySubtotal(group,entries,current[cc],closed)):'<p class="muted">No entries in this group.</p>')+'<div class="table-empty-state" data-table-empty hidden></div>'+(group==="usd"?costReference:"")+'<p class="full-month-label muted">Totals cover the full month.</p></div>';
  }).join("")+monthExpenseTotals(allReports[month])+'</section>'+income+'</div>';
 }
 function editStream(trigger){
