@@ -1,5 +1,13 @@
 # Releases
 
+## v1.9.0 · December 16, 2026
+
+Adds a persistent Colombia expenses cost reference directly below the USD table. It shows the monthly COP expense subtotal in COP and its estimated USD equivalent at the reference rate, plus local coverage, planned/received remittance, partial funding or missing-data states. Its action opens the existing remittance planner. The summary stays visible when ledger transactions are filtered and reflows on mobile in Full budget.
+
+This is a derived cost reference, not another ledger expense. Locally covered costs do not reduce USD cash. Remittance principal and fees retain their existing single cash impact; no COP income is generated. Existing transfers, expenses, independent currency carryovers, sync and backup format remain unchanged. Saved available-COP overrides are identified as planning assumptions. Same-day or late full funding is labeled planned with a timing warning.
+
+All 40 automated checks pass. Fictional desktop and 390 px Full budget checks cover local funding, transfer planning, the planner shortcut and responsive layout.
+
 ## v1.8.1 · December 15, 2026
 
 Balance-explanation links reveal their contributing entry by resetting the current search/filter/sort view before navigating. A pending expense hidden by a Cleared filter is now shown correctly. Financial data and sync are unchanged.
