@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {blank,row,report} from '../v2-d/model.mjs';
+import {blank,row,report,restore} from '../v2-d/model.mjs';
 import {colombiaCost} from '../v2-f/colombia-cost.mjs';
 const month='2026-12',from=month+'-01',through=month+'-31';
 function budget(opening=0){const b=blank();b.initial={USD:1000,COP:opening};b.months[month]={closed:null,rows:[row(month,{kind:'expense',name:'Sample COP bill',cc:'COP',amount:100000,day:20})]};return b;}
@@ -46,4 +46,14 @@ test('Full funding with a same-day or late receipt is planned, with a timing war
  const b=budget();b.months[month].rows.push(row(month,{kind:'transfer',name:'Same-day transfer',amount:30,received:100000,day:20}));
  assert.equal(cost(b).label,'Remittance planned');assert.equal(cost(b).warning,true);assert.match(cost(b).detail,/timing/);
  b.months[month].rows[1].arrival=month+'-25';assert.equal(cost(b).label,'Remittance planned');assert.equal(cost(b).warning,true);
+});
+
+// New funding-choice metadata remains compatible with version-2 backups.
+test('Editable local/transfer funding choices survive backup restore without changing currency cash',()=>{
+ const b=budget();Object.assign(b.months[month],{fx:null,allocations:[]});b.months[month].remittancePlan={fundingMode:'local',available:'100000',from,through,target:'',previewArrival:from,budget:'',includeIncome:false,includeTransfers:false,arrivalCustomized:false,transferId:'local-plan',full:100000,fullUsd:30,amount:0};
+ const restored=restore(b);assert.equal(restored.months[month].remittancePlan.fundingMode,'local');
+ assert.equal(cost(restored,{plan:restored.months[month].remittancePlan}).label,'Covered in Colombia');
+ assert.deepEqual(report(restored),report(b));
+ const p=report(restored);assert.equal(p[month].USD.expected,1000);assert.equal(p[month].COP.actualIncome,0);
+ restored.months[month].remittancePlan.fundingMode='transfer';assert.equal(restore(restored).months[month].remittancePlan.fundingMode,'transfer');
 });
