@@ -1,4 +1,4 @@
-import {report} from '../v2-d/model.mjs?preview=monthly-funding-decision';
+import {report} from '../v2-d/model.mjs?release=1.9.4';
 import {cashDelta} from '../v2-d/cash-movement.mjs';
 export function balanceBreakdown(budget,period,currency){
  const figures=report(budget)[period]?.[currency];if(!figures)throw Error('Choose a saved month and currency.');

@@ -1,4 +1,4 @@
-import {draftMonth} from '../v2-d/model.mjs?preview=monthly-funding-decision';
+import {draftMonth} from '../v2-d/model.mjs?release=1.9.4';
 
 export function monthDeletionBlock(budget,period){
  const keys=Object.keys(budget.months).sort(),m=budget.months[period];

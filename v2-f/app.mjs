@@ -1,7 +1,7 @@
-import {colombiaCost} from './colombia-cost.mjs?release=1.9.0';
-import {balanceBreakdown} from './balance-breakdown.mjs?release=1.8.0';
+import {colombiaCost} from './colombia-cost.mjs?release=1.9.4';
+import {balanceBreakdown} from './balance-breakdown.mjs?release=1.9.4';
 import {correctionMonths,reopenForCorrection} from './history-correction.mjs?release=1.8.0';
-import {monthDeletionBlock,deleteMonthPlan,draftFromLatestPlan} from './month-plan.mjs?release=1.7.3';
+import {monthDeletionBlock,deleteMonthPlan,draftFromLatestPlan} from './month-plan.mjs?release=1.9.4';
 import {mobileExpenseItems,mobileExpenseChange,updateExpenseCredit} from './mobile-expense-model.mjs?release=1.7.0';
 import {createMobileExpenses} from './mobile-expenses-ui.mjs?release=1.8.0';
 import {transitionSidebar,stopPanelMotion} from "./panel-motion.mjs?release=1.6.3";
@@ -17,7 +17,7 @@ import { createDebtTracker } from "./debt-ui.mjs?release=1.6.0";
 import { positionTooltip } from "./tooltip-placement.mjs?release=1.6.0";
 import { emptyFilters, filterCount, sortOptions, tableView } from "./table-view.mjs?release=1.6.0";
 import { contextualIcon, dismissActionTooltip, mountActionTooltips } from "./action-controls.mjs?release=1.6.4";
-import { cashShortfalls } from "./cash-explanation.mjs?release=1.6.0";
+import { cashShortfalls } from "./cash-explanation.mjs?release=1.9.4";
 import { enhanceDateFields } from "./date-picker.mjs?release=1.6.0";
 import { calendarWeeks, entryStatus } from "../v2-d/month-calendar.mjs";
 import { formatNoteSelection, noteLimit, renderEntryNote } from "../v2-d/entry-notes.mjs";
@@ -25,11 +25,11 @@ import { budgetCloud } from "../v2-d/sync-store.mjs";
 import { budgetSync } from "../v2-d/sync-controller.mjs";
 import { defaultSchoolPay, schoolEstimatePrefix } from "../v2-d/school-paycheck.mjs";
 import { entryForecast } from "../v2-d/entry-forecast.mjs?preview=cash-rules";
-import { copProjection, copCoverageWithoutNewFunds } from "../v2-d/remittance-planner.mjs?preview=cash-rules";
-import { plannerMarkup, mountPlanner } from "../v2-d/remittance-ui.mjs?release=1.9.3";
+import { copProjection, copCoverageWithoutNewFunds } from "../v2-d/remittance-planner.mjs?release=1.9.4";
+import { plannerMarkup, mountPlanner } from "../v2-d/remittance-ui.mjs?release=1.9.4-cash";
 import { getReferenceRate, trmDay, trmSource } from "../v2-d/reference-rate.mjs";
 import {validatePostingChange, reviewMonth, monthCsv} from "../v2-d/ledger.mjs?preview=remittance-forecast-choice";
-import {blank,row,id,report,canSkipRemittance,draftMonth,nextMonth,netEstimate,applyScenario,schedules,currencies,generated,occurrences,incomeGroups,incomeSource,incomeSources,incomePerson,markerCadence,seedSpouseForecast,backupPaycheckEstimate,refreshSchoolEstimates,usesSchoolCalendar} from "../v2-d/model.mjs?preview=monthly-funding-decision";
+import {blank,row,id,report,canSkipRemittance,draftMonth,nextMonth,netEstimate,applyScenario,schedules,currencies,generated,occurrences,incomeGroups,incomeSource,incomeSources,incomePerson,markerCadence,seedSpouseForecast,backupPaycheckEstimate,refreshSchoolEstimates,usesSchoolCalendar} from "../v2-d/model.mjs?release=1.9.4";
 import syncConfig from "../v2-d/sync-config.mjs";
 const $=id=>document.getElementById(id);
 const phoneLayout=matchMedia("(max-width: 640px)");
@@ -528,7 +528,7 @@ function render(){
    return amount===0?0:amount!==null&&rate>0?Math.round(amount/rate*100)/100:null;
   };
   const [expenseSubtotal,missingExpenses]=copExpenseSubtotal(summary.COP,false);
-  const candidates=m.rows.filter(r=>canSkipRemittance(r)&&!r.skipped&&!isUnscheduledTransfer(r));
+  const candidates=m.rows.filter(r=>r.kind==="transfer"&&!r.skipped&&!isUnscheduledTransfer(r));
   const linked=m.rows.find(r=>r.id===m.remittancePlan?.transferId);
   mountPlanner(planner,withoutTransferDrafts(summary.COP,m.rows),month,{
   today:localDay(),
@@ -536,25 +536,33 @@ function render(){
   fundingChoice:true,
   savedPlan:m.remittancePlan,
   expenseSubtotal:missingExpenses?0:expenseSubtotal,
-  transferFor:transferId=>linked?(canSkipRemittance(linked)?linked:undefined):
+  transferFor:transferId=>linked??
    candidates.find(r=>r.id===transferId)??(candidates.length===1?candidates[0]:undefined),
   estimateUsd,
   rememberPlan:(plan,decision)=>{
    if(decision){
-    const {id:transferId,amount,usd,full,due,arrival}=decision;
-    const target=m.rows.find(r=>r.id===transferId&&canSkipRemittance(r))??
+    const {id:transferId,amount,usd,full,due,arrival,localFunding,localFunds,localConfirmed,localDate,replaceFunding}=decision;
+    const target=m.rows.find(r=>r.id===transferId&&(canSkipRemittance(r)||replaceFunding))??
      row(month,{kind:"transfer",name:"Transfer to Colombia"});
     if(!m.rows.includes(target))m.rows.push(target);
     plan.transferId=target.id;
     plan.full=full;
     plan.fullUsd=estimateUsd(full);
     plan.amount=amount;
+    if(replaceFunding){validatePostingChange(state.months,target,{...target,actual:null,actualDate:"",receivedActual:null,arrivalActual:"",feeActual:null},localDay());Object.assign(target,{actual:null,actualDate:"",receivedActual:null,arrivalActual:"",feeActual:null});}
     delete target.skipped;
-    if(amount===0){
+    if(localFunding){
+     if(!Number.isFinite(localFunds)||localFunds<0)throw Error("Enter the other Colombia funds available.");
+     Object.assign(target,{name:"Covered in Colombia",localCoverage:true,plan:0,actual:null,actualDate:"",fee:0,feeActual:null,received:localFunds,receivedActual:localConfirmed?localFunds:null,due:localDate,arrival:localDate,arrivalActual:localConfirmed?localDate:"",provider:""});
+     delete target.excludedFromForecast;
+    }else if(amount===0){
+     delete target.localCoverage;
      target.excludedFromForecast=true;
      target.due ||= due;
     }else{
+     delete target.localCoverage;
      delete target.excludedFromForecast;
+     if(target.name==="Covered in Colombia")target.name="Transfer to Colombia";
      Object.assign(target,{plan:usd,received:amount,due,arrival,provider:""});
     }
     m.remittancePlan=plan;
@@ -1057,7 +1065,8 @@ function entrySubtotal(group,rows,figures,closed){
    return posted?(movements[currency]??[]).filter(movement=>movement.actual&&predicate(movement)):[];
   }))[0];
   return line("USD sent",confirmed("USD",movement=>!movement.fee),"USD")+
-   line("COP received",confirmed("COP",()=>true),"COP")+
+   line("COP received by remittance",confirmed("COP",movement=>movement.type!=="local-funding"),"COP")+
+   line("Colombia funds available",confirmed("COP",movement=>movement.type==="local-funding"),"COP")+
    line("Transfer fees",confirmed("USD",movement=>movement.fee),"USD");
  }
  const currency=group==="usd"?"USD":"COP";
@@ -1204,7 +1213,7 @@ function entries(m,allReports){
   const incoming=tx?movements.COP?.[0]:null;
   const fee=tx?movements.USD?.find(movement=>movement.fee):null;
   const date=outgoing?.date??fee?.date??incoming?.date??"";
-  const mainAmount=outgoing?inline(r,outgoing.actual?"actual":"plan","amount",tone((income&&outgoing.amount>0?"+":"")+cash(outgoing.amount,cc),color)):"—";
+  const mainAmount=tx&&r.localCoverage?cash(incoming?.amount??null,"COP")+copEstimate(incoming?.amount??0,"USD equivalent of local Colombia funds"):outgoing?inline(r,outgoing.actual?"actual":"plan","amount",tone((income&&outgoing.amount>0?"+":"")+cash(outgoing.amount,cc),color)):"—";
   const arrivalLabel=tx&&incoming&&outgoing?(incoming.actual?"Arrived ":"Arrival ")+(incoming.date||"not set"):"";
   const estimate=!tx&&cc==="COP"&&outgoing&&!outgoing.actual&&outgoing.amount!==null?
    copEstimate(outgoing.amount,"USD estimate for "+r.name):"";
@@ -1212,24 +1221,24 @@ function entries(m,allReports){
   const lockedTrm=(tx?r.actual!==null:!income&&cc==="COP"&&outgoing?.actual)?
    '<small class="posting-trm" data-posting-trm="'+esc(r.id)+'">'+esc(postingTrmLabel(r))+'</small>':"";
   const transferAmounts=tx?
-   (incoming?'<small>COP '+(incoming.actual?"received":"expected")+': '+inline(r,incoming.actual?"receivedActual":"received","COP amount",cash(incoming.amount,"COP"))+'</small>':"")+
+   (incoming&&!r.localCoverage?'<small>COP '+(incoming.actual?"received":"expected")+': '+inline(r,incoming.actual?"receivedActual":"received","COP amount",cash(incoming.amount,"COP"))+'</small>':"")+
    (fee?'<small>Fee '+inline(r,fee.actual?"feeActual":"fee","USD fee",cash(fee.amount,"USD"))+'</small>':"")+
    (postedRate?rateLabel(r.actual,r.receivedActual,true):outgoing&&incoming?rateLabel(outgoing.amount,incoming.amount):""):"";
   const draft=tx&&isUnscheduledTransfer(r);
   const outgoingClear=!draft&&(editable(r)||correctable(r))&&(!tx||outgoing)?clearAction(r,tx?"USD":""):"";
-  const incomingClear=!draft&&editable(r)&&tx&&incoming?clearAction(r,"COP"):"";
+  const incomingClear=!r.localCoverage&&!draft&&editable(r)&&tx&&incoming?clearAction(r,"COP"):"";
   const transferStatus=tx?
    (outgoing?'<small>USD</small>'+statusActions(status(outgoing.actual?outgoing.amount:null,r.actualDate,r.due,outgoing.amount),outgoingClear):"")+
    (incoming?'<small>COP</small>'+statusActions(status(incoming.actual?incoming.amount:null,r.arrivalActual),incomingClear):""):"";
   const coverageNeedsAttention=!income&&(Boolean(r.cardPlan)||(!outgoing?.actual&&forecasts[cc].balances.get(r.id)?.value<0));
   const warning=tx&&outgoing&&!outgoing.actual?shortfall(r,cc):"";
-  const optionalTransfer=tx&&!draft&&editable(r)&&canSkipRemittance(r)?coverageCue(r):"";
+  const optionalTransfer=tx&&!r.localCoverage&&!draft&&editable(r)&&canSkipRemittance(r)?coverageCue(r):"";
   return timelineRow([
    "<strong>"+inline(r,"name","name")+"</strong>"+warning+optionalTransfer+
    (income?'<small>'+inline(r,"incomeOwner","household member",esc(incomePerson(r)||"Unassigned"))+' · '+esc(streamName(incomeSource(r)))+'</small>':"")+(schoolEstimated(r)&&r.actual===null?'<small>School estimate</small>':"")+
    (sourceMonth!==month?'<small>Entry from '+monthName(sourceMonth)+'</small>':"")+
    (r.category?"<small>"+inline(r,"category","category")+"</small>":"")+(tx&&r.provider?"<small>"+esc(r.provider)+"</small>":""),
-   movement(color,tx?"Remittance from USD to COP":income?"Income":"Expense",true),
+   movement(color,tx?(r.localCoverage?"Covered in Colombia":"Remittance from USD to COP"):income?"Income":"Expense",true),
    scheduleCell(r,date,(outgoing??fee??incoming)?.actual,arrivalLabel),
    mainAmount+transferAmounts+estimate+lockedTrm+(tx?transferEstimate(r):""),
    '<div class="cleared-stack">'+(draft?'<span class="entry-status is-pending">Unscheduled draft</span>':tx?transferStatus:
@@ -1238,7 +1247,7 @@ function entries(m,allReports){
    ...(!tx?[income?"—":paymentPlan(r,cc,outgoing)]:[]),
    noteCell(r),
    (editable(r)||correctable(r))?(tx&&!draft&&canSkipRemittance(r)?button("Skip this transfer","skip-transfer:"+r.id,"tertiary contextual-outline"):"")+
-    rowActions(editIcon(r)+removeIcon(r)):""
+    rowActions((r.localCoverage?button("Edit funding plan","edit-funding-plan","tertiary ledger-quiet"):editIcon(r))+removeIcon(r)):""
   ],tx?"remittances":cc.toLowerCase(),[r.name,r.category,r.provider,cc,tx?"remittance":r.kind,
    income?incomePerson(r):"",income?streamName(incomeSource(r)):""],date===today,
    !tx?{date,id:r.id,coverageNeedsAttention}:undefined,viewFor(r,cc,outgoing??fee??incoming));
@@ -1323,6 +1332,7 @@ function entries(m,allReports){
  const projection=copProjection(copFunding,{start:month+"-01",end:monthEnd});
  const confirmedPlan=r=>m.remittancePlan?.transferId===r.id?m.remittancePlan:null;
  const transferEstimate=r=>{
+  if(r.localCoverage)return "";
   const {full,fullUsd}=confirmedPlan(r)??{};
   if(full==null)return "";
   const estimate=fullUsd!=null?'<span>≈ '+cash(fullUsd,"USD")+'</span>':"";
@@ -1360,7 +1370,7 @@ function entries(m,allReports){
   '</div>':"";
 
  const renderCopReceipt=(r,event)=>{
-  const label=event.actual?"Remittance received":"Expected remittance";
+  const label=r.localCoverage?(event.actual?"Colombia funds available":"Planned Colombia funds"):event.actual?"Remittance received":"Expected remittance";
   const date=event.date;
   const arrival=date?'<time datetime="'+esc(date)+'">'+esc(paydayLabel(date))+'</time>'+todayLabel(date):"—";
   return timelineRow([
@@ -1971,6 +1981,7 @@ function action(raw){
   const target=[...document.querySelectorAll('[data-entry-row]')].find(n=>n.dataset.entryRow===arg);
   if(target)arriveAt(target,{block:'center'});return;
  }
+ if(a==='edit-funding-plan'){document.querySelector("[data-open-planner]")?.click();return;}
  if(['edit','remove-entry','clear'].includes(a)){
   const source=Object.entries(state.months).find(([,period])=>period.rows.some(r=>r.id===arg&&r.kind==='income'));
   if(source){

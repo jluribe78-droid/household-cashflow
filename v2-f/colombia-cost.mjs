@@ -1,4 +1,4 @@
-import {copProjection} from '../v2-d/remittance-planner.mjs?preview=cash-rules';
+import {copProjection} from '../v2-d/remittance-planner.mjs?release=1.9.4';
 
 // A cost reference, never a second ledger expense or transfer.
 export function colombiaCost(period,{closed=false,from,through,plan,provisional=false}={}){
@@ -20,7 +20,7 @@ export function colombiaCost(period,{closed=false,from,through,plan,provisional=
  if(missing||local.target===null||local.incomplete){
   label='Funding needs review';detail='Missing balances, dates or amounts prevent a complete funding check.';
  }else if(local.target===0){
-  label=received?'Funded by remittance':provisional?'Projected COP coverage':'Covered in Colombia';
+  label=received?'Funded by remittance':fundingPeriod.events.some(e=>e.type==='local-funding'&&e.mode==='plan'&&e.stays)?'Projected COP coverage':provisional?'Projected COP coverage':'Covered in Colombia';
   detail=received?'Received funds are already included in COP cash.':provisional?'Coverage depends on the previous month’s projected closing.':'Available COP covers the month’s cash needs.';warning=false;
  }else if(override?.target===0&&!override.incomplete){
   label='Covered in Colombia';detail='Based on available COP entered in the saved funding plan. This does not create income or a cash receipt.';warning=false;
