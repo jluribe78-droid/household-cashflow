@@ -1,5 +1,11 @@
 # Releases
 
+## v1.9.2 · December 16, 2026
+
+Shows the Colombia funding status and monthly COP expense cost with its USD equivalent directly beneath the Remittances heading, as well as below the USD table. The same derived summary distinguishes local coverage, received remittances, projected coverage and remaining funding needs. Both locations open the existing funding planner; neither creates an expense, income or cash movement. Financial formulas, storage, sync and backup schema are unchanged.
+
+Validated with 40 automated checks and desktop review of the summary, planner and independent currency carryover.
+
 ## v1.9.1 · December 16, 2026
 
 Adds a visible Covered in Colombia action beside the USD cost reference. It opens the existing funding planner with the available-COP field focused and an explanation of local coverage. A zero-transfer plan is explicitly confirmed as covered; insufficient funds continue to show the remaining transfer need. Opening or cancelling the planner never marks bills covered or changes balances.
