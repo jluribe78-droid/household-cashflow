@@ -1,5 +1,13 @@
 # Releases
 
+## v1.9.5 · December 17, 2026
+
+Confirmed local Colombia funds are available at the start of their recorded day, preventing a false same-day shortfall when a bill appears earlier in saved row order. Other actual postings retain their existing order; expected funding still follows same-day outflows. Month totals and carryover are unchanged.
+
+Restores a local-funding reference in the USD timeline: Covered in Colombia, no USD sent, COP amount and its USD equivalent, plus the funding-plan action. The row is informational and excluded from cash movements and subtotals. Real USD remittances retain their existing debit rows.
+
+All 43 automated checks pass. Fictional desktop review verified reference visibility, unchanged USD totals and opening the funding planner. No saved financial data or backup schema changes.
+
 ## v1.9.4 · December 16, 2026
 
 Local Colombia funding now has a COP-only cash movement, separate from household income and cross-currency remittances. Planned funds update projected COP cash; confirming they are available updates cleared COP cash. USD cash is unaffected, expense rows stay intact, and both currency balances carry independently. Funding can be revised through Edit funding plan; replacing recorded funding requires explicit correction consent and passes posting checks.
