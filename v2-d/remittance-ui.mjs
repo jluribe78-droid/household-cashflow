@@ -33,7 +33,7 @@ export function plannerMarkup(projection, expenseSummary) {
     '<dialog class="planner-dialog" aria-labelledby="planner-dialog-title"><div data-planner-editor></div></dialog></div>';
 }
 
-export function mountPlanner(root, period, month, { makeDraft, recordTransfer, today, savedPlan, rememberPlan, transferFor, estimateUsd, expenseSubtotal }) {
+export function mountPlanner(root, period, month, { makeDraft, recordTransfer, today, savedPlan, rememberPlan, transferFor, estimateUsd, expenseSubtotal, coveredLabel = "Use COP balance · $0 to send" }) {
   const container = root.querySelector("[data-planner-editor]");
   const dialog = root.querySelector(".planner-dialog");
   const launcher = root.querySelector("[data-open-planner]");
@@ -133,6 +133,7 @@ export function mountPlanner(root, period, month, { makeDraft, recordTransfer, t
     arrivalWasCustomized=arrivalCustomized;
     applied=false;
     updatePlan();
+    container.querySelector("#planner-dialog-title").textContent = returnFocus.hasAttribute("data-local-coverage") ? "Covered in Colombia" : "Plan a remittance";
     dialog.showModal();
     plan.elements.available.focus();
   }
@@ -195,12 +196,13 @@ export function mountPlanner(root, period, month, { makeDraft, recordTransfer, t
       "COP opening balance is missing. Enter a balance for this plan or update the budget’s opening balance." :
       budgetLabel+" · "+displayCop(budgetProjection.available)+". "+
       (availableOverride === null ? "Used automatically when this field is blank." : "Your entered amount applies only to this plan.");
+    if(returnFocus.hasAttribute("data-local-coverage"))balanceHint.textContent += " Enter the COP actually available for this range, then confirm coverage. This saves a planning assumption; it does not add income or change USD cash.";
     useBudgetBalance.hidden = availableOverride === null || budgetProjection.available === null;
     const override = number(plan, "target");
     const target = Number.isFinite(override) ? override : projection.target;
     const canUsePlan = target !== null && !projection.incomplete && (target!==0||projection.target===0) && (target===0||estimateUsd(target)!==null);
     usePlan.disabled = !canUsePlan;
-    usePlan.textContent = target===0?"Use COP balance · $0 to send":target===null?"Plan transfer":"Plan "+displayCop(target)+" transfer";
+    usePlan.textContent = target===0?coveredLabel:target===null?"Plan transfer":"Plan "+displayCop(target)+" transfer";
     compareButton.disabled = target === null || target <= 0;
     const budgetValue = number(plan, "budget");
     const budget = Number.isFinite(budgetValue) && plan.elements.budget.validity.valid ? budgetValue : null;
