@@ -1,4 +1,4 @@
-import { entryForecast } from "../v2-d/entry-forecast.mjs";
+import { entryForecast } from "../v2-d/entry-forecast.mjs?release=1.9.5";
 
 // Explain the ledger's existing movement balances. Never build a second balance
 // calculation from displayed rows, filtered results, or category totals.

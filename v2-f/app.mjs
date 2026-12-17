@@ -17,14 +17,14 @@ import { createDebtTracker } from "./debt-ui.mjs?release=1.6.0";
 import { positionTooltip } from "./tooltip-placement.mjs?release=1.6.0";
 import { emptyFilters, filterCount, sortOptions, tableView } from "./table-view.mjs?release=1.6.0";
 import { contextualIcon, dismissActionTooltip, mountActionTooltips } from "./action-controls.mjs?release=1.6.4";
-import { cashShortfalls } from "./cash-explanation.mjs?release=1.9.4";
+import { cashShortfalls } from "./cash-explanation.mjs?release=1.9.5";
 import { enhanceDateFields } from "./date-picker.mjs?release=1.6.0";
 import { calendarWeeks, entryStatus } from "../v2-d/month-calendar.mjs";
 import { formatNoteSelection, noteLimit, renderEntryNote } from "../v2-d/entry-notes.mjs";
 import { budgetCloud } from "../v2-d/sync-store.mjs";
 import { budgetSync } from "../v2-d/sync-controller.mjs";
 import { defaultSchoolPay, schoolEstimatePrefix } from "../v2-d/school-paycheck.mjs";
-import { entryForecast } from "../v2-d/entry-forecast.mjs?preview=cash-rules";
+import { entryForecast } from "../v2-d/entry-forecast.mjs?release=1.9.5";
 import { copProjection, copCoverageWithoutNewFunds } from "../v2-d/remittance-planner.mjs?release=1.9.4";
 import { plannerMarkup, mountPlanner } from "../v2-d/remittance-ui.mjs?release=1.9.4-cash";
 import { getReferenceRate, trmDay, trmSource } from "../v2-d/reference-rate.mjs";
@@ -1395,6 +1395,23 @@ function entries(m,allReports){
    !closed&&!event.actual&&!event.fee?planRemittance(r):'<a class="transfer-row-action" href="#expenses-remittances">View remittances</a>'
   ],"usd",[r.name,label,"remittance","USD"],date===today,{date,id:r.id},viewFor(r,"USD",event));
  };
+ const localUsdReference=r=>{
+  const date=r.arrivalActual||r.arrival||r.due, confirmed=r.receivedActual!==null&&Boolean(r.arrivalActual);
+  const amount=confirmed?r.receivedActual:r.received;
+  const preceding=[...forecasts.USD.movementBalances].filter(([movement])=>movement.date<date);
+  const prior=preceding.at(-1)?.[1];
+  const point={value:prior?.value??current.USD.opening,cleared:prior?.cleared??current.USD.opening};
+  return timelineRow([
+   '<div class="transfer-item"><strong>Covered in Colombia</strong><small>No USD sent · local funding reference</small></div>',
+   movement("remittance","Local Colombia funding reference",true),
+   scheduleCell(r,date,confirmed,"",true),
+   cash(0,"USD")+'<small>Funding equivalent</small>'+copEstimate(amount??0,"USD equivalent of local Colombia funding")+'<small>'+cash(amount,"COP")+'</small>',
+   copCoverageBadge(!confirmed,confirmed?"Local funds available":"Local funds planned"),
+   cashLeft(r.id,"USD",confirmed,point),
+   '<span class="muted">No USD cash impact</span>',noteCell(r),
+   closed?'<a class="transfer-row-action" href="#expenses-remittances">View funding plan</a>':'<button type="button" class="tertiary ledger-quiet transfer-row-action" data-plan-remittance="'+esc(r.id)+'">Edit funding plan</button>'
+  ],"usd",[r.name,"Covered in Colombia","local funding reference","USD","COP"],date===today,{date,id:r.id},viewFor(r,"USD",null,{amount:0,status:confirmed?"Cleared":"Pending"}));
+ };
  const excludedUsdTransfer=r=>timelineRow([
   '<div class="transfer-item"><strong>'+esc(r.name)+'</strong>'+
    (confirmedPlan(r)?"":"<small>Outside forecast</small>")+'</div>'+coverageCue(r),
@@ -1459,6 +1476,9 @@ function entries(m,allReports){
   const transferRows=forecasts[cc]?[...visible.values()].flatMap(({row,movements})=>
    row.kind==="transfer"&&!isUnscheduledTransfer(row)?(movements[cc]??[]).filter(event=>cc==="COP"?event.amount!==0:!event.fee||event.amount>0).map(event=>
     ({movements:{[cc]:[event]},markup:cc==="COP"?renderCopReceipt(row,event):renderUsdTransfer(row,event)})):[]):[];
+  if(group==="usd")for(const r of m.rows.filter(row=>row.localCoverage&&!row.skipped)){
+   transferRows.push({movements:{USD:[{date:r.arrivalActual||r.arrival||r.due,priority:-1,order:Number.MIN_SAFE_INTEGER}]},markup:localUsdReference(r)});
+  }
   if(group==="usd")for(const r of m.rows.filter(row=>row.excludedFromForecast&&!row.skipped)){
    transferRows.push({movements:{USD:[{date:r.due,priority:1,order:Number.MAX_SAFE_INTEGER}]},markup:excludedUsdTransfer(r)});
   }
