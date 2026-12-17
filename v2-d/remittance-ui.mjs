@@ -1,4 +1,4 @@
-import { copProjection, evaluateQuote } from "./remittance-planner.mjs?preview=cash-rules";
+import { copProjection, evaluateQuote } from "./remittance-planner.mjs?release=1.9.4";
 
 const providers = [
   ["Western Union", "https://www.westernunion.com/us/en/send-money-to-colombia.html"],
@@ -44,7 +44,7 @@ export function mountPlanner(root, period, month, { makeDraft, recordTransfer, t
   const dateBounds = 'type="date" min="' + start + '" max="' + end + '"';
   container.innerHTML =
     '<div class="planner-dialog-heading"><h2 id="planner-dialog-title">Plan a remittance</h2></div>'+
-    '<form class="planner-form budget-form">'+(fundingChoice?'<fieldset class="planner-funding-choice"><legend>How will this plan be covered?</legend><label><input type="radio" name="fundingMode" value="transfer" checked> Send a remittance</label><label><input type="radio" name="fundingMode" value="local"> Covered in Colombia — no remittance needed</label><p class="muted">Change this choice whenever you revise the plan. Local coverage does not reduce USD cash or create COP income. Any already recorded transfer must be corrected separately.</p></fieldset>':'')+'<div class="planner-funding" aria-live="polite"><span>Still needed after using available COP</span><strong data-planner-amount></strong><p data-planner-need></p><dl class="planner-estimate"><div><dt>Full transfer estimate</dt><dd data-full-estimate></dd></div></dl></div>'+
+    '<form class="planner-form budget-form">'+(fundingChoice?'<fieldset class="planner-funding-choice"><legend>How will this plan be covered?</legend><label><input type="radio" name="fundingMode" value="transfer" checked> Send a remittance</label><label><input type="radio" name="fundingMode" value="local"> Covered in Colombia — no remittance needed</label><p class="muted">Change this choice whenever you revise the plan. Local coverage does not reduce USD cash or create COP income. Local funding is counted once in COP cash, separately from income. Posted funding changes require confirmation.</p></fieldset><div class="fields" data-local-funds hidden>'+field("Other Colombia funds · COP","localFunds",'type="number" min="0" step="1" inputmode="numeric"')+'<label><input type="checkbox" name="localFundsConfirmed"> These COP funds are already available</label></div><label data-replace-funding hidden><input type="checkbox" name="replaceFunding"> Correct the recorded funding to this plan (recalculates cash balances)</label>':'')+'<div class="planner-funding" aria-live="polite"><span>Still needed after using available COP</span><strong data-planner-amount></strong><p data-planner-need></p><dl class="planner-estimate"><div><dt>Full transfer estimate</dt><dd data-full-estimate></dd></div></dl></div>'+
     '<div class="fields planner-main-fields">'+
     field("Available COP for this plan", "available", 'type="number" min="0" step="1" inputmode="numeric" aria-describedby="planner-balance-hint" placeholder="Use budget balance"')+
     field("From", "from", dateBounds + ' value="' + start + '" required') +
@@ -132,6 +132,7 @@ export function mountPlanner(root, period, month, { makeDraft, recordTransfer, t
     editingSnapshot=snapshot();
     arrivalWasCustomized=arrivalCustomized;
     applied=false;
+    if(fundingChoice)plan.elements.replaceFunding.checked=false;
     if(fundingChoice&&returnFocus.hasAttribute("data-local-coverage"))plan.elements.fundingMode.value="local";
     updatePlan();
     container.querySelector("#planner-dialog-title").textContent = returnFocus.hasAttribute("data-local-coverage") ? "Covered in Colombia" : "Plan a remittance";
@@ -164,6 +165,9 @@ export function mountPlanner(root, period, month, { makeDraft, recordTransfer, t
     const compareButton = quoteButton;
     plan.elements.includeIncome.disabled=localFunding;
     plan.elements.includeTransfers.disabled=localFunding;
+    plan.querySelector("[data-local-funds]")?.toggleAttribute("hidden",!localFunding);
+    if(fundingChoice){plan.elements.available.closest("label").hidden=localFunding;plan.querySelector("[data-replace-funding]").hidden=!(transfer&&(transfer.actual!==null||transfer.receivedActual!==null));}
+    container.querySelector(".planner-estimate").hidden=localFunding;
     fullButton.hidden=localFunding;
     plan.querySelector("[data-record-transfer]").hidden=localFunding;
     quoteButton.hidden=localFunding;
@@ -189,11 +193,12 @@ export function mountPlanner(root, period, month, { makeDraft, recordTransfer, t
     }
     const startDate = from.value, through = throughField.value;
     const balanceValue = number(plan, "available");
-    const availableOverride = Number.isFinite(balanceValue) ? balanceValue : null;
+    const availableOverride = !localFunding&&Number.isFinite(balanceValue) ? balanceValue : null;
     const projectionOptions = { start:startDate, end:through,
       includeTransfers:!localFunding&&plan.elements.includeTransfers.checked, includeIncome:!localFunding&&plan.elements.includeIncome.checked };
-    const fundingPeriod=transfer?{...period,events:period.events.filter(event=>
-      event.rowId!==transfer.id||event.mode==="actual")}:period;
+    let fundingPeriod=transfer?{...period,events:period.events.filter(event=>
+      event.rowId!==transfer.id||(!localFunding&&event.mode==="actual"))}:{...period,events:[...period.events]};
+    if(localFunding){const localAmount=number(plan,"localFunds");if(Number.isFinite(localAmount))fundingPeriod.events=[...fundingPeriod.events,{rowId:"local-preview",name:"Colombia funds",cc:"COP",type:"local-funding",mode:plan.elements.localFundsConfirmed.checked?"actual":"plan",stays:true,due:startDate,posted:startDate,plan:localAmount,actual:localAmount}];}
     const full=copProjection(fundingPeriod,{...projectionOptions,availableOverride:0});
     fullEstimate.textContent=displayCop(full.target)+(full.incomplete?" · incomplete":"");
     const fullUsd=estimateUsd(full.target);
@@ -206,11 +211,11 @@ export function mountPlanner(root, period, month, { makeDraft, recordTransfer, t
       "COP opening balance is missing. Enter a balance for this plan or update the budget’s opening balance." :
       budgetLabel+" · "+displayCop(budgetProjection.available)+". "+
       (availableOverride === null ? "Used automatically when this field is blank." : "Your entered amount applies only to this plan.");
-    if(returnFocus.hasAttribute("data-local-coverage"))balanceHint.textContent += " Enter the COP actually available for this range, then confirm coverage. This saves a planning assumption; it does not add income or change USD cash.";
+    if(returnFocus.hasAttribute("data-local-coverage"))balanceHint.textContent += " Enter the COP actually available for this range, then confirm coverage. Local funds update COP cash once; they do not add income or change USD cash.";
     useBudgetBalance.hidden = availableOverride === null || budgetProjection.available === null;
     const override = localFunding?NaN:number(plan, "target");
     const target = Number.isFinite(override) ? override : projection.target;
-    const canUsePlan = (!localFunding||projection.target===0) && target !== null && !projection.incomplete && (target!==0||projection.target===0) && (target===0||estimateUsd(target)!==null);
+    const canUsePlan = (!localFunding||(projection.target===0&&Number.isFinite(number(plan,"localFunds")))) && target !== null && !projection.incomplete && (target!==0||projection.target===0) && (target===0||estimateUsd(target)!==null);
     usePlan.disabled = !canUsePlan;
     usePlan.textContent = localFunding?"Save covered in Colombia":target===0?coveredLabel:target===null?"Plan transfer":"Plan "+displayCop(target)+" transfer";
     compareButton.disabled = target === null || target <= 0;
@@ -225,7 +230,7 @@ export function mountPlanner(root, period, month, { makeDraft, recordTransfer, t
       projection.firstNeed ? displayCop(projection.firstAmount) + " needed by " + dateLabel(projection.firstNeed) + "." :
       projection.incomplete?"No additional COP estimated for the entries included.":
       "Bills in this date range are covered with these assumptions.";
-    if(localFunding&&projection.target>0)need.textContent="Enter sufficient available COP for this date range to save local coverage. Otherwise choose Send a remittance to fund the remaining "+displayCop(projection.target)+".";
+    if(localFunding&&projection.target>0)need.textContent="Enter sufficient other Colombia funds for this date range to save local coverage. Otherwise choose Send a remittance to fund the remaining "+displayCop(projection.target)+".";
     const { totals } = projection;
     container.querySelector("[data-planner-bills]").textContent = displayCop(totals.bills);
     container.querySelector("[data-planner-available]").textContent = displayCop(projection.available);
@@ -296,6 +301,7 @@ export function mountPlanner(root, period, month, { makeDraft, recordTransfer, t
   }
 
   plan.addEventListener("input", event => {
+    if(fundingChoice)plan.elements.replaceFunding.setCustomValidity("");
     if (event.target === plan.elements.previewArrival) arrivalCustomized = true;
     selectedQuote = null;
     updatePlan();
@@ -315,7 +321,7 @@ export function mountPlanner(root, period, month, { makeDraft, recordTransfer, t
   }
   function keepPlan(decision) {
     rememberPlan({
-      ...Object.fromEntries(controls.filter(input=>input.type!=="radio"||input.checked).map(input=>[input.name,input.type==="checkbox"?input.checked:input.value])),
+      ...Object.fromEntries(controls.filter(input=>input.name!=="replaceFunding"&&(input.type!=="radio"||input.checked)).map(input=>[input.name,input.type==="checkbox"?input.checked:input.value])),
       arrivalCustomized
     },decision);
     applySummary();
@@ -329,11 +335,12 @@ export function mountPlanner(root, period, month, { makeDraft, recordTransfer, t
   fullButton.onclick=()=>confirmPlan(planningInputs.full);
   function confirmPlan(amount){
     if(!plan.reportValidity())return;
+    if(fundingChoice&&transfer&&(transfer.actual!==null||transfer.receivedActual!==null)&&!plan.elements.replaceFunding.checked){plan.elements.replaceFunding.setCustomValidity("Confirm the correction of recorded funding before saving.");plan.elements.replaceFunding.reportValidity();return;}
     const {full,deadline,fullDeadline}=planningInputs;
     const usdAmount=estimateUsd(amount);
     if(usdAmount===null)return;
     const arrival=amount===full?fullDeadline:deadline;
-    keepPlan({id:transfer?.id,amount,usd:usdAmount,full,due:sendDefault>arrival?arrival:sendDefault,arrival});
+    keepPlan({id:transfer?.id,amount,usd:usdAmount,full,due:sendDefault>arrival?arrival:sendDefault,arrival,localFunding:fundingChoice&&plan.elements.fundingMode.value==="local",localFunds:fundingChoice?number(plan,"localFunds"):null,localConfirmed:fundingChoice&&plan.elements.localFundsConfirmed.checked,localDate:plan.elements.from.value,replaceFunding:fundingChoice&&plan.elements.replaceFunding.checked});
     dialog.close();
   }
   quoteButton.onclick = () => {

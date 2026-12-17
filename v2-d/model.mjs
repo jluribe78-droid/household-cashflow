@@ -47,7 +47,7 @@ const validCardPlan = p => p == null || (typeof p.name === "string" && p.name.tr
 export const canSkipRemittance=r=>r?.kind==="transfer"&&r.actual===null&&r.receivedActual===null&&r.feeActual===null&&
  !r.actualDate&&!r.arrivalActual;
 const validPostingTrm=p=>p===undefined||(p&&dateOk(p.date)&&Number.isFinite(p.rate)&&p.rate>0);
-const validRow=r=>r&&(r.skipped===undefined||(r.skipped===true&&canSkipRemittance(r)))&&(r.excludedFromForecast===undefined||(r.excludedFromForecast===true&&canSkipRemittance(r)))&&validPostingTrm(r.postingTrm)&&(r.memo===undefined||(typeof r.memo==="string"&&r.memo.length<=noteLimit))&&validCardPlan(r.cardPlan)&&typeof r.id==="string"&&typeof r.name==="string"&&typeof r.category==="string"&&
+const validRow=r=>(r?.localCoverage===undefined||(r.localCoverage===true&&r.kind==="transfer"&&r.plan===0&&r.actual===null&&!(r.fee>0)&&!(r.feeActual>0)))&&r&&(r.skipped===undefined||(r.skipped===true&&canSkipRemittance(r)))&&(r.excludedFromForecast===undefined||(r.excludedFromForecast===true&&canSkipRemittance(r)))&&validPostingTrm(r.postingTrm)&&(r.memo===undefined||(typeof r.memo==="string"&&r.memo.length<=noteLimit))&&validCardPlan(r.cardPlan)&&typeof r.id==="string"&&typeof r.name==="string"&&typeof r.category==="string"&&
  ["income","expense","transfer"].includes(r.kind)&&currencies.includes(r.cc)&&
  ["plan","actual","received","receivedActual","fee","feeActual"].every(k=>number(r[k]))&&
  ["due","arrival","actualDate","arrivalActual"].every(k=>r[k]===""||dateOk(r[k]));
@@ -182,6 +182,7 @@ function legs(r){
    cc:r.cc,type:"card-payment",plan:charge,actual:card.posted?charge:null,due:card.due,posted:card.posted
   }];
  }
+ if(r.localCoverage)return [{cc:"COP",type:"local-funding",plan:r.received,actual:r.receivedActual,due:r.arrival,posted:r.arrivalActual}];
  return [
   {cc:"USD",type:"out",plan:r.plan,actual:r.actual,due:r.due,posted:r.actualDate},
   {cc:"COP",type:"in",plan:r.received,actual:r.receivedActual,due:r.arrival,posted:r.arrivalActual},

@@ -10,7 +10,7 @@ export function copProjection(period, { start, end, includeTransfers = true, inc
   for (const event of period.events) {
     const actual = event.mode === "actual";
     if (!actual && (!event.stays || (event.type !== "expense" && event.type !== "card-payment" &&
-      !(includeTransfers && event.type === "in") && !(includeIncome && event.type === "income")))) continue;
+      !(["local-funding"].includes(event.type)) && !(includeTransfers && event.type === "in") && !(includeIncome && event.type === "income")))) continue;
     const date = actual ? event.posted || event.due : event.due;
     const amount = actual ? event.actual : event.plan;
     if (date && date > end) continue;
