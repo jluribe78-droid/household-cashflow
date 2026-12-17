@@ -26,7 +26,7 @@ import { budgetSync } from "../v2-d/sync-controller.mjs";
 import { defaultSchoolPay, schoolEstimatePrefix } from "../v2-d/school-paycheck.mjs";
 import { entryForecast } from "../v2-d/entry-forecast.mjs?preview=cash-rules";
 import { copProjection, copCoverageWithoutNewFunds } from "../v2-d/remittance-planner.mjs?preview=cash-rules";
-import { plannerMarkup, mountPlanner } from "../v2-d/remittance-ui.mjs?release=1.9.1-coverage";
+import { plannerMarkup, mountPlanner } from "../v2-d/remittance-ui.mjs?release=1.9.3";
 import { getReferenceRate, trmDay, trmSource } from "../v2-d/reference-rate.mjs";
 import {validatePostingChange, reviewMonth, monthCsv} from "../v2-d/ledger.mjs?preview=remittance-forecast-choice";
 import {blank,row,id,report,canSkipRemittance,draftMonth,nextMonth,netEstimate,applyScenario,schedules,currencies,generated,occurrences,incomeGroups,incomeSource,incomeSources,incomePerson,markerCadence,seedSpouseForecast,backupPaycheckEstimate,refreshSchoolEstimates,usesSchoolCalendar} from "../v2-d/model.mjs?preview=monthly-funding-decision";
@@ -533,6 +533,7 @@ function render(){
   mountPlanner(planner,withoutTransferDrafts(summary.COP,m.rows),month,{
   today:localDay(),
   coveredLabel:"Confirm covered in Colombia",
+  fundingChoice:true,
   savedPlan:m.remittancePlan,
   expenseSubtotal:missingExpenses?0:expenseSubtotal,
   transferFor:transferId=>linked?(canSkipRemittance(linked)?linked:undefined):
