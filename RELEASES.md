@@ -1,5 +1,11 @@
 # Releases
 
+## v1.9.3 · December 16, 2026
+
+Adds an explicit, saved funding choice to the Option F planner: Send a remittance or Covered in Colombia — no remittance needed. Local coverage uses available COP, disables transfer-only controls, and requires sufficient coverage for the selected range. The choice survives reopening and backup restore, can be changed later, and cancellation restores the saved choice. Local plans do not create COP income or reduce USD cash. Previously posted transfers remain unchanged and require a separate correction.
+
+All 41 automated checks pass. Fictional desktop verification covered insufficient funds, local coverage save/reload, switching to a transfer and back, and cancellation. Backup version 2 and existing plans remain compatible.
+
 ## v1.9.2 · December 16, 2026
 
 Shows the Colombia funding status and monthly COP expense cost with its USD equivalent directly beneath the Remittances heading, as well as below the USD table. The same derived summary distinguishes local coverage, received remittances, projected coverage and remaining funding needs. Both locations open the existing funding planner; neither creates an expense, income or cash movement. Financial formulas, storage, sync and backup schema are unchanged.
