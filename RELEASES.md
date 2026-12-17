@@ -1,5 +1,11 @@
 # Releases
 
+## v1.9.4 · December 16, 2026
+
+Local Colombia funding now has a COP-only cash movement, separate from household income and cross-currency remittances. Planned funds update projected COP cash; confirming they are available updates cleared COP cash. USD cash is unaffected, expense rows stay intact, and both currency balances carry independently. Funding can be revised through Edit funding plan; replacing recorded funding requires explicit correction consent and passes posting checks.
+
+The remittance table distinguishes COP received by remittance from local Colombia funds. The USD-equivalent cost remains informational. Existing version-2 backups remain accepted; the optional localCoverage marker is preserved and validated. All 42 automated checks pass, including local/transfer switching, no duplicate income or USD debit, confirmed versus projected funding, restore and month carryover. Fictional desktop verification covered correcting a posted transfer, revising local funds and the resulting next-month opening.
+
 ## v1.9.3 · December 16, 2026
 
 Adds an explicit, saved funding choice to the Option F planner: Send a remittance or Covered in Colombia — no remittance needed. Local coverage uses available COP, disables transfer-only controls, and requires sufficient coverage for the selected range. The choice survives reopening and backup restore, can be changed later, and cancellation restores the saved choice. Local plans do not create COP income or reduce USD cash. Previously posted transfers remain unchanged and require a separate correction.
