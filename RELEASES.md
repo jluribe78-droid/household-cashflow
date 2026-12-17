@@ -1,5 +1,15 @@
 # Releases
 
+## v1.9.1 · December 16, 2026
+
+Adds a visible Covered in Colombia action beside the USD cost reference. It opens the existing funding planner with the available-COP field focused and an explanation of local coverage. A zero-transfer plan is explicitly confirmed as covered; insufficient funds continue to show the remaining transfer need. Opening or cancelling the planner never marks bills covered or changes balances.
+
+Income keeps Edit and Remove actions in Household Income and the ledger, including cleared entries saved in another month. Actions resolve the original saved record by ID and preserve the displayed month. The editor identifies the source month and applies expected-date and recurrence changes there; cleared cash still follows the posted date. Removal affects the original occurrence once and leaves other scheduled entries intact.
+
+Closed source/posting months continue through explicit correction and reopening. Income edit/removal drafts reject records changed or removed while the form was open. Existing sync, backup schema, saved entries and balance formulas are unchanged.
+
+All 40 automated checks pass. Fictional desktop and 390 px Full budget checks covered creating income, cross-month cleared edits, zero actual income, cancellation, deletion from the card and edit form, reopening a closed posting month, and correct subsequent-month carryover.
+
 ## v1.9.0 · December 16, 2026
 
 Adds a persistent Colombia expenses cost reference directly below the USD table. It shows the monthly COP expense subtotal in COP and its estimated USD equivalent at the reference rate, plus local coverage, planned/received remittance, partial funding or missing-data states. Its action opens the existing remittance planner. The summary stays visible when ledger transactions are filtered and reflows on mobile in Full budget.
