@@ -1,7 +1,8 @@
 import { cashDelta, isCashOutflow } from "./cash-movement.mjs";
 
 // Build the row-level forecast from the same dated movements used by the report.
-// Actual postings use their recorded order. On any given day, expected inflows
+// Confirmed local funds are available at the start of their recorded day.
+// Other actual postings use their recorded order. On any given day, expected inflows
 // are counted after expected outflows because their posting order is unknown.
 export function entryForecast(period, currency) {
   const precision = currency === "COP" ? 0 : 2;
@@ -16,7 +17,7 @@ export function entryForecast(period, currency) {
     const date = actual ? event.posted || event.due : event.due;
     const amount = actual ? event.actual : event.plan;
     const outgoing = isCashOutflow(event);
-    const priority = actual ? 0 : outgoing ? 1 : 2;
+    const priority = actual ? (event.type === "local-funding" ? -1 : 0) : outgoing ? 1 : 2;
     if ((!date || amount === null) && !event.fee) incomplete = true;
     return [{ ...event, date, amount, delta: cashDelta(event, amount), priority, outgoing, actual, order }];
   });
