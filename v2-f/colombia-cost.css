@@ -3,6 +3,7 @@
 .colombia-cost-reference small{display:block;font-size:12px;line-height:1.5;font-weight:400;color:var(--muted);margin-top:4px}
 .colombia-cost-amount{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .colombia-cost-reference .row-cop-estimate{font-size:inherit;color:inherit;font-weight:600;margin:0}
+.colombia-cost-actions{display:flex;flex-wrap:wrap;gap:8px;justify-self:end}
 .colombia-cost-reference button[data-plan-remittance],.colombia-cost-reference>a{white-space:nowrap;justify-self:end}
 .colombia-funding-summary .warning-text{color:#87510e}
 @media(max-width:960px){
@@ -10,5 +11,5 @@
  .colombia-cost-title{grid-column:1}
  .colombia-cost-amount{grid-column:2}
  .colombia-funding-summary{grid-column:1/-1}
- .colombia-cost-reference button[data-plan-remittance],.colombia-cost-reference>a{grid-column:1/-1;justify-self:start}
+ .colombia-cost-actions,.colombia-cost-reference>a{grid-column:1/-1;justify-self:start}
 }
