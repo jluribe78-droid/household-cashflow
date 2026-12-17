@@ -1472,6 +1472,7 @@ function entries(m,allReports){
   return '<div class="entry-group" data-entry-group="'+group+'"><div class="entry-group-heading heading-meta">'+heading+todayLink+'</div>'+
    (!closed&&group!=="remittances"&&forecasts[group.toUpperCase()].incomplete?'<p class="muted cop-expense-reference">Upcoming balances are estimates. Undated entries are excluded from the timeline. Missing amounts can leave later balances blank.</p>':"")+
   (group==="cop"&&rows&&!closed?'<p class="muted cop-expense-reference" id="cop-expense-reference"></p>':"")+
+   (group==="remittances"?costReference.replace('class="colombia-cost-reference"','class="colombia-cost-reference remittance-cost-reference"'):"")+
    (group==="remittances"&&!m.closed?plannerMarkup(projection,expenseDefault):"")+
    (rows||forecasts[cc]?table(headers(group),rows||'<tr><td colspan="9">No entries in this currency.</td></tr>',
     "entries-table",tableLabel,entrySubtotal(group,entries,current[cc],closed)):'<p class="muted">No entries in this group.</p>')+'<div class="table-empty-state" data-table-empty hidden></div>'+(group==="usd"?costReference:"")+'<p class="full-month-label muted">Totals cover the full month.</p></div>';

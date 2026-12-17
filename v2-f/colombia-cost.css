@@ -13,3 +13,5 @@
  .colombia-funding-summary{grid-column:1/-1}
  .colombia-cost-actions,.colombia-cost-reference>a{grid-column:1/-1;justify-self:start}
 }
+
+.remittance-cost-reference{border-block-start:0;border-block-end:1px solid var(--line);padding:12px 12px 16px;margin-block-end:16px}
