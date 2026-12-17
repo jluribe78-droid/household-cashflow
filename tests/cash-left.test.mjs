@@ -79,3 +79,15 @@ test("Remittance coverage uses available COP without treating pending deposits a
   bill.plan = null;
   assert.equal(available(), false);
 });
+
+
+test("Confirmed local funds are available before same-day bills without changing either currency total",()=>{
+ const state=blank();state.initial={USD:1000,COP:0};
+ const bill=make("COP bill","expense",100000,1,{cc:"COP",actual:100000,actualDate:day(1)});
+ const local=make("Local funds","transfer",0,1,{localCoverage:true,received:100000,receivedActual:100000,arrivalActual:day(1)});
+ state.months[month]={rows:[bill,local],closed:null};state.months[next]={rows:[],closed:null};
+ const before=structuredClone(state),period=report(state)[month];
+ const forecast=entryForecast(period.COP,"COP");assert.equal(forecast.balances.get("COP bill").value,0);assert.equal([...forecast.movementBalances.values()].some(p=>p.value<0),false);
+ assert.equal(period.USD.ending,1000);assert.equal(period.COP.ending,0);assert.equal(report(state)[next].COP.opening,0);assert.deepEqual(state,before);
+ local.receivedActual=null;local.arrivalActual="";const pending=entryForecast(report(state)[month].COP,"COP");assert.equal(pending.balances.get("COP bill").value,-100000);
+});
