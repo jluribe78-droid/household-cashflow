@@ -57,3 +57,11 @@ test('Editable local/transfer funding choices survive backup restore without cha
  const p=report(restored);assert.equal(p[month].USD.expected,1000);assert.equal(p[month].COP.actualIncome,0);
  restored.months[month].remittancePlan.fundingMode='transfer';assert.equal(restore(restored).months[month].remittancePlan.fundingMode,'transfer');
 });
+
+test('Confirmed local funds replace a remittance without USD debit or invented income; both currencies carry independently',()=>{
+ const b=budget();Object.assign(b.months[month],{fx:null,allocations:[]});b.months['2027-01']={closed:null,fx:null,allocations:[],rows:[row('2027-01',{name:'Next COP bill',cc:'COP',amount:50000,day:10})]};
+ const funding={...row(month,{kind:'transfer',name:'Covered in Colombia',amount:0,received:100000,day:1}),localCoverage:true,receivedActual:100000,arrivalActual:from};b.months[month].rows.push(funding);
+ const p=report(b);assert.equal(p[month].USD.ending,1000);assert.equal(p[month].COP.ending,0);assert.equal(p[month].COP.actualIncome,0);assert.equal(p[month].COP.actualRemittance,0);assert.equal(p['2027-01'].USD.opening,1000);assert.equal(p['2027-01'].COP.opening,0);assert.equal(p['2027-01'].COP.ending,-50000);assert.equal(cost(b).label,'Covered in Colombia');assert.deepEqual(report(restore(b)),p);
+ funding.receivedActual=null;funding.arrivalActual='';assert.equal(report(b)[month].COP.cleared,0);assert.equal(report(b)[month].COP.ending,0);assert.equal(cost(b).label,'Projected COP coverage');
+ delete funding.localCoverage;Object.assign(funding,{plan:30,actual:30,actualDate:from,receivedActual:100000,arrivalActual:from,feeActual:2});const q=report(b);assert.equal(q[month].USD.ending,968);assert.equal(q[month].COP.ending,0);assert.equal(cost(b).label,'Funded by remittance');
+});
